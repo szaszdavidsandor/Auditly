@@ -8,8 +8,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using NSubstitute.ReceivedExtensions;
+using OpenTelemetry.Trace;
+using Superpower.Model;
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
+using System.Net;
 using System.Runtime.InteropServices;
 using static System.Net.WebRequestMethods;
 
@@ -19,7 +23,20 @@ namespace Tests.Test
     {
         private ConnectionDbContext context = Substitute.For<ConnectionDbContext>(new DbContextOptions<ConnectionDbContext>());
 
-        private DbSet<User> dbSet = Substitute.For<DbSet<User>, IAsyncEnumerable<User>>();
+        private DbSet<User> dbSet = Substitute.For<DbSet<User>, IAsyncEnumerable<User>, IQueryable>();
+
+        private IAsyncQueryProvider MockedFirstOrDefaultAsync(User? result)
+        {
+            var queryProvider = Substitute.For<IAsyncQueryProvider>();
+
+            queryProvider.ExecuteAsync<Task<User?>>(Arg.Any<Expression>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(result));
+
+            ((IQueryable)dbSet).Provider.Returns(queryProvider);
+            ((IQueryable)dbSet).Expression.Returns(Expression.Constant(dbSet));
+
+            return queryProvider;
+        }
 
         [Fact]
         public async Task GetAllAsync_ReturnsListOfUsers()
@@ -241,5 +258,131 @@ namespace Tests.Test
 
             Assert.Equal("Database error", exception.Message);
         }
+
+
+        [Fact]
+        public async Task GetByEmailAsync_WithValidEmail_ReturnsUser()
+        {
+            //  Arrange
+            string email = "testuser@example.com";
+
+            User user = new User
+            {
+                Id = 1,
+                FullName = "testuser",
+                Email = email,
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            MockedFirstOrDefaultAsync(user);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var userRepositoryResult = await userRepository.GetByEmailAsync(email);
+
+            //  Assert
+            Assert.NotNull(userRepositoryResult);
+
+            Assert.IsType<User>(userRepositoryResult);
+
+            Assert.IsType<string>(userRepositoryResult.Email);
+            Assert.False(string.IsNullOrWhiteSpace(userRepositoryResult.Email));
+
+            Assert.Equal(user.Id, userRepositoryResult.Id);
+            Assert.Equal(user.FullName, userRepositoryResult.FullName);
+            Assert.Equal(user.Email, userRepositoryResult.Email);
+            Assert.Equal(user.PasswordHash, userRepositoryResult.PasswordHash);
+            Assert.Equal(user.PasswordSalt, userRepositoryResult.PasswordSalt);
+            Assert.Equal(user.Role, userRepositoryResult.Role);
+            Assert.Equal(user.CreatedAt, userRepositoryResult.CreatedAt);
+        }
+
+        [Fact]
+        public async Task GetByEmailAsync_WhenUserNotFound_ThrowsNotFound()
+        {
+            //  Arrange
+            string email = "notfound@example.com";
+
+            MockedFirstOrDefaultAsync(null);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userRepository.GetByEmailAsync(email));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowNotFound());
+
+            //  Assert
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" ")]
+        [InlineData("\t")]
+        [InlineData("\n")]
+        [InlineData("testuser.example.com")]
+        public async Task GetByEmailAsync_WithInvalidEmail_ThrowsInvalidArgument(string? email)
+        {
+            //  Arrange
+            MockedFirstOrDefaultAsync(null);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userRepository.GetByEmailAsync(email!));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
+
+            //  Assert
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task GetByEmailAsync_WhenDatabaseThrowsException_PropagatesException()
+        {
+            //  Arrange
+            string email = "testuser@example.com";
+
+            User user = new User
+            {
+                Id = 1,
+                FullName = "testuser",
+                Email = email,
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            var queryProvider = MockedFirstOrDefaultAsync(user);
+
+            queryProvider.ExecuteAsync<Task<User?>>(Arg.Any<Expression>(), Arg.Any<CancellationToken>())
+                .Throws(new Exception("Database error"));
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<Exception>(() => userRepository.GetByEmailAsync(email));
+
+            //  Assert
+            Assert.Equal("Database error", exception.Message);
+        }
+
     }
 }
