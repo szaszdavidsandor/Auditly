@@ -13,8 +13,6 @@ namespace Domain.Interface
 
         Task<User?> GetByEmailAsync(string email);
 
-        IQueryable<User?> GetQueryable();
-
         Task<User?> AddAsync(User entity);
 
         Task<User?> UpdateAsync(User entity);

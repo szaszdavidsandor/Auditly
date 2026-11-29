@@ -44,11 +44,6 @@ namespace Infrastructure.Repository
             return user;
         }
 
-        public IQueryable<User?> GetQueryable()
-        {
-            return _dbSet.AsQueryable();
-        }
-
         public async Task<User?> AddAsync(User user)
         {
             if (user is null)
