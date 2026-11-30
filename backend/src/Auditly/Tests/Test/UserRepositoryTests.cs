@@ -575,7 +575,7 @@ namespace Tests.Test
         }
 
         [Fact]
-        public async Task UpdateAsync_WhenUserNotFound_ReturnsNull()
+        public async Task UpdateAsync_WhenUserNotFound_ThrowNotFound()
         {
             //  Arrange
             User user = new User
@@ -587,23 +587,26 @@ namespace Tests.Test
                 PasswordSalt = new byte[] { 0xaa }
             };
 
-            dbSet.FindAsync(user.Id).Returns((User?)null);
+            context.SaveChangesAsync().Returns(0);
 
             context.Set<User>().Returns(dbSet);
 
             var userRepository = new UserRepository(context);
 
             //  Act
-            var userRepositoryResult = await userRepository.UpdateAsync(user);
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userRepository.UpdateAsync(user));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowNotFound());
 
             //  Assert
-            await dbSet.Received(1).FindAsync(user.Id);
+            await dbSet.Received(1).FirstAsync();
 
-            dbSet.DidNotReceive().Update(user);
+            dbSet.Received(1).Update(user);
 
-            await context.Received(1).SaveChangesAsync();
+            await context.DidNotReceive().SaveChangesAsync();
 
-            Assert.Null(userRepositoryResult);
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
         }
 
         [Fact]
