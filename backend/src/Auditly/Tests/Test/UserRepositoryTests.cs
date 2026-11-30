@@ -161,9 +161,7 @@ namespace Tests.Test
                 FullName = "testuser",
                 Email = "testuser@example.com",
                 PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
+                PasswordSalt = new byte[] { 0xaa }
             };
 
             dbSet.FindAsync(userId).Returns(user);
@@ -272,9 +270,7 @@ namespace Tests.Test
                 FullName = "testuser",
                 Email = email,
                 PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
+                PasswordSalt = new byte[] { 0xaa }
             };
 
             MockedFirstOrDefaultAsync(user);
@@ -363,9 +359,7 @@ namespace Tests.Test
                 FullName = "testuser",
                 Email = email,
                 PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
+                PasswordSalt = new byte[] { 0xaa }
             };
 
             var queryProvider = MockedFirstOrDefaultAsync(user);
@@ -533,5 +527,425 @@ namespace Tests.Test
             Assert.Equal("Database error", exception.Message);
         }
 
+        [Fact]
+        public async Task UpdateAsync_WithValidIdAndUser_ReturnsUser()
+        {
+            //  Arrange
+            User existingUser = new User
+            {
+                Id = 1,
+                FullName = "oldname",
+                Email = "old@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            User user = new User
+            {
+                Id = 1,
+                FullName = "newname",
+                Email = "new@example.com",
+                PasswordHash = new byte[] { 0x74 },
+                PasswordSalt = new byte[] { 0xbb }
+            };
+
+            dbSet.FindAsync(user.Id).Returns(existingUser);
+
+            context.SaveChangesAsync().Returns(1);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var userRepositoryResult = await userRepository.UpdateAsync(user);
+
+            //  Assert
+            await dbSet.Received(1).FindAsync(user.Id);
+
+            dbSet.Received(1).Update(user);
+
+            await context.Received(1).SaveChangesAsync();
+
+            Assert.NotNull(userRepositoryResult);
+
+            Assert.Same(user, userRepositoryResult);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_WhenUserNotFound_ReturnsNull()
+        {
+            //  Arrange
+            User user = new User
+            {
+                Id = 99,
+                FullName = "oldname",
+                Email = "old@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa }
+            };
+
+            dbSet.FindAsync(user.Id).Returns((User?)null);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var userRepositoryResult = await userRepository.UpdateAsync(user);
+
+            //  Assert
+            await dbSet.Received(1).FindAsync(user.Id);
+
+            dbSet.DidNotReceive().Update(user);
+
+            await context.Received(1).SaveChangesAsync();
+
+            Assert.Null(userRepositoryResult);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_WithFullNameFieldUpdate_ReturnsUpdatedUser()
+        {
+            //  Arrange
+            User existingUser = new User
+            {
+                Id = 1,
+                FullName = "oldname",
+                Email = "old@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            User user = new User
+            {
+                Id = 1,
+                FullName = "newname"
+            };
+
+            dbSet.FindAsync(user.Id).Returns(existingUser);
+
+            context.SaveChangesAsync().Returns(1);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var userRepositoryResult = await userRepository.UpdateAsync(user);
+
+            //  Assert
+            await dbSet.Received(1).FindAsync(user.Id);
+
+            dbSet.Received(1).Update(user);
+
+            await context.Received(1).SaveChangesAsync();
+
+            Assert.NotNull(userRepositoryResult);
+
+            Assert.Equal(user.FullName, userRepositoryResult.FullName);
+            Assert.Equal(existingUser.Email, userRepositoryResult.Email);
+            Assert.Equal(existingUser.PasswordHash, userRepositoryResult.PasswordHash);
+            Assert.Equal(existingUser.PasswordSalt, userRepositoryResult.PasswordSalt);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_WithEmailFieldUpdate_ReturnsUpdatedUser()
+        {
+            //  Arrange
+            User existingUser = new User
+            {
+                Id = 1,
+                FullName = "oldname",
+                Email = "old@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            User user = new User
+            {
+                Id = 1,
+                Email = "new@example.com"
+            };
+
+            dbSet.FindAsync(user.Id).Returns(existingUser);
+
+            context.SaveChangesAsync().Returns(1);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var userRepositoryResult = await userRepository.UpdateAsync(user);
+
+            //  Assert
+            await dbSet.Received(1).FindAsync(user.Id);
+
+            dbSet.Received(1).Update(user);
+
+            await context.Received(1).SaveChangesAsync();
+
+            Assert.NotNull(userRepositoryResult);
+
+            Assert.Equal(existingUser.FullName, userRepositoryResult.FullName);
+            Assert.Equal(user.FullName, userRepositoryResult.Email);
+            Assert.Equal(existingUser.PasswordHash, userRepositoryResult.PasswordHash);
+            Assert.Equal(existingUser.PasswordSalt, userRepositoryResult.PasswordSalt);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_WithPasswordFieldUpdate_ReturnsUpdatedUser()
+        {
+            //  Arrange
+            User existingUser = new User
+            {
+                Id = 1,
+                FullName = "oldname",
+                Email = "old@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            User user = new User
+            {
+                Id = 1,
+                PasswordHash = new byte[] { 0x74 },
+                PasswordSalt = new byte[] { 0xbb }
+            };
+
+            dbSet.FindAsync(user.Id).Returns(existingUser);
+
+            context.SaveChangesAsync().Returns(1);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var userRepositoryResult = await userRepository.UpdateAsync(user);
+
+            //  Assert
+            await dbSet.Received(1).FindAsync(user.Id);
+
+            dbSet.Received(1).Update(user);
+
+            await context.Received(1).SaveChangesAsync();
+
+            Assert.NotNull(userRepositoryResult);
+
+            Assert.Equal(existingUser.FullName, userRepositoryResult.FullName);
+            Assert.Equal(existingUser.Email, userRepositoryResult.Email);
+            Assert.Equal(user.PasswordHash, userRepositoryResult.PasswordHash);
+            Assert.Equal(user.PasswordSalt, userRepositoryResult.PasswordSalt);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        [InlineData(int.MinValue)]
+        public async Task UpdateAsync_WithInvalidIdAndValidUser_ThrowsInvalidArgument(int userId)
+        {
+            //  Arrange
+            User user = new User
+            {
+                Id = userId,
+                FullName = "oldname",
+                Email = "old@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa }
+            };
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userRepository.UpdateAsync(user));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
+
+            //  Assert
+            await dbSet.Received(1).FindAsync(user.Id);
+
+            dbSet.DidNotReceive().Update(user);
+
+            await context.DidNotReceive().SaveChangesAsync();
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        public static TheoryData<User> InvalidUpdateUsers = new TheoryData<User>
+        {
+            new User { Id = 1, FullName = null!, Email = "testuser@example.com", PasswordHash = new byte[] { 0x2d }, PasswordSalt = new byte[] { 0xaa } },
+            new User { Id = 1, FullName = " ", Email = "testuser@example.com", PasswordHash = new byte[] { 0x2d }, PasswordSalt = new byte[] { 0xaa } },
+            new User { Id = 1, FullName = "testuser", Email = null!, PasswordHash = new byte[] { 0x2d }, PasswordSalt = new byte[] { 0xaa } },
+            new User { Id = 1, FullName = "testuser", Email = "\n", PasswordHash = new byte[] { 0x2d }, PasswordSalt = new byte[] { 0xaa } },
+            new User { Id = 1, FullName = "testuser", Email = "testuser.example.com", PasswordHash = new byte[] { 0x2d }, PasswordSalt = new byte[] { 0xaa } },
+            new User { Id = 1, FullName = "testuser", Email = "testuser@example.com", PasswordHash = null!, PasswordSalt = new byte[] { 0xaa } },
+            new User { Id = 1, FullName = "testuser", Email = "testuser@example.com", PasswordHash = new byte[] { 0x2d }, PasswordSalt = null! }
+        };
+
+        [Theory]
+        [MemberData(nameof(InvalidUpdateUsers))]
+        public async Task UpdateAsync_WithValidIdAndInvalidUser_ThrowsInvalidArgument(User user)
+        {
+            //  Arrange
+            User existingUser = new User
+            {
+                Id = 1,
+                FullName = "oldname",
+                Email = "old@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            dbSet.FindAsync(user.Id).Returns(existingUser);
+
+            MockedFirstOrDefaultAsync(null);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userRepository.UpdateAsync(user));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
+
+            //  Assert
+            dbSet.DidNotReceive().Update(Arg.Any<User>());
+
+            await context.DidNotReceive().SaveChangesAsync();
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_WithNullUser_ThrowsInvalidArgument()
+        {
+            //  Arrange
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userRepository.UpdateAsync(null!));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
+
+            //  Assert
+            await dbSet.DidNotReceive().FindAsync();
+
+            dbSet.DidNotReceive().Update(Arg.Any<User>());
+
+            await context.DidNotReceive().SaveChangesAsync();
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_WhenEmailAlreadyExists_ThrowEmailAlreadyExists()
+        {
+            //  Arrange
+            User existingUser = new User
+            {
+                Id = 1,
+                FullName = "oldname",
+                Email = "old@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            User user = new User
+            {
+                Id = 1,
+                FullName = "oldname",
+                Email = "old@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa }
+            };
+
+            dbSet.FindAsync(user.Id).Returns(existingUser);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userRepository.UpdateAsync(user));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowEmailAlreadyExists());
+
+            //  Assert
+            await dbSet.Received(1).FindAsync();
+
+            dbSet.DidNotReceive().Update(Arg.Any<User>());
+
+            await context.DidNotReceive().SaveChangesAsync();
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_WhenDatabaseThrowsException_PropagatesException()
+        {
+            //  Arrange
+            User existingUser = new User
+            {
+                Id = 1,
+                FullName = "oldname",
+                Email = "old@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            User user = new User
+            {
+                Id = 1,
+                FullName = "newname",
+                Email = "old@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa }
+            };
+
+            dbSet.FindAsync(user.Id).Returns(existingUser);
+
+            context.SaveChangesAsync().Throws(new Exception("Database error"));
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<Exception>(() => userRepository.UpdateAsync(user));
+
+            //  Assert
+            await dbSet.Received(1).FindAsync();
+
+            dbSet.Received(1).Update(user);
+
+            await context.Received(1).SaveChangesAsync();
+
+            Assert.Equal("Database error", exception.Message);
+        }
     }
 }
