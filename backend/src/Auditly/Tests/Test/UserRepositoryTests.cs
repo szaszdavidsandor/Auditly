@@ -950,5 +950,209 @@ namespace Tests.Test
 
             Assert.Equal("Database error", exception.Message);
         }
+
+        [Fact]
+        public async Task SoftDeleteAsync_WithValidId_ReturnsTrue()
+        {
+            //  Arrange
+            int userId = 1;
+
+            User existingUser = new User
+            {
+                Id = userId,
+                FullName = "testuser",
+                Email = "testuser@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                IsDeleted = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            User user = new User
+            {
+                IsDeleted = true,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            dbSet.FindAsync(userId).Returns(existingUser);
+
+            context.SaveChangesAsync().Returns(1);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var userRepositoryResult = await userRepository.SoftDeleteAsync(userId);
+
+            //  Assert
+            await dbSet.Received(1).FindAsync(userId);
+
+            dbSet.Received(1).Update(existingUser);
+
+            await context.Received(1).SaveChangesAsync();
+
+            Assert.False(existingUser.IsDeleted);
+
+            Assert.True(userRepositoryResult);
+
+            dbSet.DidNotReceive().Remove(Arg.Any<User>());
+
+            var userAfterDelete = await dbSet.FindAsync(userId);
+
+            Assert.NotNull(userAfterDelete);
+
+            Assert.True(userAfterDelete.IsDeleted);
+
+            Assert.NotNull(userAfterDelete.DeletedAt);
+
+            Assert.InRange(userAfterDelete.DeletedAt.Value, existingUser.DeletedAt.Value, userAfterDelete.DeletedAt.Value);
+        }
+
+        [Fact]
+        public async Task SoftDeleteAsync_WhenUserNotFound_ThrowNotFound()
+        {
+            //  Arrange
+            int userId = 99;
+
+            dbSet.FindAsync(userId).Returns((User?)null);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userRepository.SoftDeleteAsync(userId));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowNotFound());
+
+            //  Assert
+            await dbSet.Received(1).FindAsync(userId);
+
+            dbSet.DidNotReceive().Update(Arg.Any<User>());
+
+            dbSet.DidNotReceive().Remove(Arg.Any<User>());
+
+            await context.DidNotReceive().SaveChangesAsync();
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task SoftDeleteAsync_WhenUserAlreadyDeleted_ThrowsInvalidOperation()
+        {
+            //  Arrange
+            int userId = 1;
+
+            User existingUser = new User
+            {
+                Id = userId,
+                FullName = "testuser",
+                Email = "testuser@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                IsDeleted = true,
+                CreatedAt = DateTime.UtcNow.AddDays(-2),
+                DeletedAt = DateTime.UtcNow.AddDays(-1)
+            };
+
+            dbSet.FindAsync(userId).Returns(existingUser);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userRepository.SoftDeleteAsync(userId));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidOperation());
+
+            //  Assert
+            await dbSet.Received(1).FindAsync(userId);
+
+            dbSet.DidNotReceive().Update(Arg.Any<User>());
+
+            dbSet.DidNotReceive().Remove(Arg.Any<User>());
+
+            await context.DidNotReceive().SaveChangesAsync();
+
+            Assert.True(existingUser.IsDeleted);
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        [InlineData(int.MinValue)]
+        public async Task SoftDeleteAsync_WithIdLessThanOrEqualToZero_ThrowsInvalidArgument(int userId)
+        {
+            //  Arrange
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userRepository.SoftDeleteAsync(userId));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
+
+            //  Assert
+            await dbSet.DidNotReceive().FindAsync(Arg.Any<object[]>());
+
+            dbSet.DidNotReceive().Update(Arg.Any<User>());
+
+            dbSet.DidNotReceive().Remove(Arg.Any<User>());
+
+            await context.DidNotReceive().SaveChangesAsync();
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task SoftDeleteAsync_WhenDatabaseThrowsException_PropagatesException()
+        {
+            //  Arrange
+            int userId = 1;
+
+            User existingUser = new User
+            {
+                Id = userId,
+                FullName = "testuser",
+                Email = "testuser@example.com",
+                PasswordHash = new byte[] { 0x2d },
+                PasswordSalt = new byte[] { 0xaa },
+                Role = Role.Entrepreneur,
+                IsDeleted = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            dbSet.FindAsync(userId).Returns(existingUser);
+
+            context.SaveChangesAsync().Throws(new Exception("Database error"));
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<Exception>(() => userRepository.SoftDeleteAsync(userId));
+
+            //  Assert
+            await dbSet.Received(1).FindAsync(userId);
+
+            dbSet.Received(1).Update(existingUser);
+
+            dbSet.DidNotReceive().Remove(Arg.Any<User>());
+
+            await context.Received(1).SaveChangesAsync();
+
+            Assert.Equal("Database error", exception.Message);
+        }
     }
 }
