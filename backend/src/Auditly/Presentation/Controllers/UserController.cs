@@ -53,11 +53,11 @@ namespace WebApi.Controllers
         }
 
         [HttpDelete("SoftDeleteUser/{id:int}")]
-        public async Task<ActionResult<bool>> SoftDeleteUser(int id)
+        public async Task<IActionResult> SoftDeleteUser(int id)
         {
             var result = await _userService.SoftDeleteUserAsync(id);
 
-            return Ok(result);
+            return NoContent();
         }
     }
 }

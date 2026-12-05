@@ -255,5 +255,192 @@ namespace Tests.Test
             Assert.Same(expected, exception);
             await userService.Received(userId).CreateUserAsync(requestDto);
         }
+
+        [Fact]
+        public async Task UpdateUser_WithValidRequest_ReturnsOkWithUserResponse()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            var requestDto = new UpdateUserRequest { FullName = "newname", Email = "new@example.com", Password = "NewPassword123!" };
+
+            var updatedUser = new UserResponse { Id = userId, FullName = "newname", Email = "new@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow };
+
+            userService.UpdateUserAsync(userId, requestDto).Returns(updatedUser);
+
+            // Act
+            var result = await controller.UpdateUser(userId, requestDto);
+
+            // Assert
+            await userService.Received(1).UpdateUserAsync(userId, requestDto);
+
+            var okResult = Assert.IsType<OkObjectResult>(result.Result);
+            Assert.Equal(200, okResult.StatusCode);
+
+            var actualUser = Assert.IsType<UserResponse>(okResult.Value);
+            Assert.Same(updatedUser, actualUser);
+            Assert.Equal(requestDto.FullName, actualUser.FullName);
+            Assert.Equal(requestDto.Email, actualUser.Email);
+            Assert.Equal(updatedUser.Id, actualUser.Id);
+            Assert.Equal(updatedUser.Role, actualUser.Role);
+            Assert.Equal(updatedUser.CreatedAt, actualUser.CreatedAt);
+        }
+
+        [Fact]
+        public async Task UpdateUser_WhenNoValuesProvided_ReturnsNull()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            var requestDto = new UpdateUserRequest { FullName = null, Email = null, Password = null };
+
+            userService.UpdateUserAsync(userId, requestDto).Returns((UserResponse?)null);
+
+            // Act
+            var result = await controller.UpdateUser(userId, requestDto);
+
+            // Assert
+            await userService.DidNotReceive().UpdateUserAsync(userId, requestDto);
+
+            Assert.Null(result.Result);
+        }
+
+        public static TheoryData<UpdateUserRequest> InvalidUpdateUserRequests = new TheoryData<UpdateUserRequest>
+        {
+            new UpdateUserRequest { FullName = null, Email = "new@example.com", Password = "NewPassword123!" },
+            new UpdateUserRequest { FullName = "newname", Email = null, Password = "NewPassword123!" },
+            new UpdateUserRequest { FullName = "newname", Email = "new@example.com", Password = null },
+            new UpdateUserRequest { FullName = "", Email = "new@example.com", Password = "NewPassword123!" },
+            new UpdateUserRequest { FullName = " ", Email = "new@example.com", Password = "NewPassword123!" },
+            new UpdateUserRequest { FullName = "newname", Email = "", Password = "NewPassword123!" },
+            new UpdateUserRequest { FullName = "newname", Email = "\t", Password = "NewPassword123!" },
+            new UpdateUserRequest { FullName = "newname", Email = "new@example.com", Password = "" },
+            new UpdateUserRequest { FullName = "newname", Email = "new@example.com", Password = "\n" },
+            new UpdateUserRequest { FullName = " ", Email = "", Password = "\n" }
+        };
+
+        [Theory]
+        [MemberData(nameof(InvalidUpdateUserRequests))]
+        public async Task UpdateUser_WithMissingOrWhitespaceFields_ThrowsBadRequest(UpdateUserRequest requestDto)
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => controller.UpdateUser(userId, requestDto));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
+
+            // Assert
+            await userService.DidNotReceive().UpdateUserAsync(Arg.Any<int>(), Arg.Any<UpdateUserRequest>());
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task UpdateUser_WithFullNameFieldUpdate_ReturnsUpdatedUserResponse()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            var requestDto = new UpdateUserRequest { FullName = "newname", Email = null, Password = null };
+
+            var updatedUser = new UserResponse { Id = userId, FullName = "newname", Email = "old@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow };
+
+            userService.UpdateUserAsync(userId, requestDto).Returns(updatedUser);
+
+            // Act
+            var result = await controller.UpdateUser(userId, requestDto);
+
+            // Assert
+            await userService.Received(1).UpdateUserAsync(userId, requestDto);
+
+            var okResult = Assert.IsType<OkObjectResult>(result.Result);
+            Assert.Equal(200, okResult.StatusCode);
+
+            var actualUser = Assert.IsType<UserResponse>(okResult.Value);
+            Assert.Equal(requestDto.FullName, actualUser.FullName);
+            Assert.Equal("old@example.com", actualUser.Email);
+            Assert.Equal(updatedUser.Role, actualUser.Role);
+            Assert.Equal(updatedUser.CreatedAt, actualUser.CreatedAt);
+        }
+
+        [Fact]
+        public async Task UpdateUser_WithEmailFieldUpdate_ReturnsUpdatedUserResponse()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            var requestDto = new UpdateUserRequest { FullName = null, Email = "new@example.com", Password = null };
+
+            var updatedUser = new UserResponse { Id = userId, FullName = "oldname", Email = "new@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow };
+
+            userService.UpdateUserAsync(userId, requestDto).Returns(updatedUser);
+
+            // Act
+            var result = await controller.UpdateUser(userId, requestDto);
+
+            // Assert
+            await userService.Received(1).UpdateUserAsync(userId, requestDto);
+
+            var okResult = Assert.IsType<OkObjectResult>(result.Result);
+            Assert.Equal(200, okResult.StatusCode);
+
+            var actualUser = Assert.IsType<UserResponse>(okResult.Value);
+            Assert.Equal("oldname", actualUser.FullName);
+            Assert.Equal(requestDto.Email, actualUser.Email);
+            Assert.Equal(updatedUser.Role, actualUser.Role);
+            Assert.Equal(updatedUser.CreatedAt, actualUser.CreatedAt);
+        }
+
+        [Fact]
+        public async Task UpdateUser_WithPasswordFieldUpdate_ReturnsUpdatedUserResponse()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            var requestDto = new UpdateUserRequest { FullName = null, Email = null, Password = "NewPassword123!" };
+
+            var updatedUser = new UserResponse { Id = userId, FullName = "oldname", Email = "old@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow };
+
+            userService.UpdateUserAsync(userId, requestDto).Returns(updatedUser);
+
+            // Act
+            var result = await controller.UpdateUser(userId, requestDto);
+
+            // Assert
+            await userService.Received(1).UpdateUserAsync(userId, requestDto);
+
+            var okResult = Assert.IsType<OkObjectResult>(result.Result);
+            Assert.Equal(200, okResult.StatusCode);
+
+            var actualUser = Assert.IsType<UserResponse>(okResult.Value);
+            Assert.Equal("oldname", actualUser.FullName);
+            Assert.Equal("old@example.com", actualUser.Email);
+            Assert.Equal(updatedUser.Role, actualUser.Role);
+            Assert.Equal(updatedUser.CreatedAt, actualUser.CreatedAt);
+        }
+
+        [Fact]
+        public async Task UpdateUser_WhenServiceThrowsException_PropagatesException()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            var requestDto = new UpdateUserRequest { FullName = "newname", Email = "new@example.com", Password = "NewPassword123!" };
+
+            var expected = new Exception("service failure");
+            userService.UpdateUserAsync(userId, requestDto).ThrowsAsync(expected);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<Exception>(() => controller.UpdateUser(userId, requestDto));
+
+            // Assert
+            await userService.Received(1).UpdateUserAsync(userId, requestDto);
+
+            Assert.Same(expected, exception);
+        }
+
     }
 }
