@@ -1,6 +1,7 @@
 ﻿using Application.DTO.Request;
 using Application.DTO.Response;
 using Application.Interface;
+using Domain.Model;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Controllers
@@ -44,11 +45,11 @@ namespace WebApi.Controllers
         }
 
         [HttpPut("UpdateUser/{id:int}")]
-        public async Task<IActionResult> UpdateUser(int id, [FromBody] UpdateUserRequest requestDto)
+        public async Task<ActionResult<UserResponse>> UpdateUser(int id, [FromBody] UpdateUserRequest requestDto)
         {
-            var result = await _userService.UpdateUserAsync(id, requestDto);
+            var user = await _userService.UpdateUserAsync(id, requestDto);
 
-            return NoContent();
+            return Ok(user);
         }
 
         [HttpDelete("SoftDeleteUser/{id:int}")]
