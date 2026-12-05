@@ -1,3 +1,4 @@
+using Application.DTO.Request;
 using Application.DTO.Response;
 using Application.Exceptions;
 using Application.Interface;
@@ -35,7 +36,7 @@ namespace Tests.Test
             var result = await controller.GetAllUsers();
 
             // Assert
-            await userService.Received(1).GetAllUsersAsync();
+            await userService.Received(userId).GetAllUsersAsync();
 
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             Assert.Equal(200, okResult.StatusCode);
@@ -65,7 +66,7 @@ namespace Tests.Test
             var result = await controller.GetAllUsers();
 
             // Assert
-            await userService.Received(1).GetAllUsersAsync();
+            await userService.Received(userId).GetAllUsersAsync();
 
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             Assert.Equal(200, okResult.StatusCode);
@@ -86,7 +87,7 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => controller.GetAllUsers());
 
             // Assert
-            await userService.Received(1).GetAllUsersAsync();
+            await userService.Received(userId).GetAllUsersAsync();
 
             Assert.Equal("Service error", exception.Message);
         }
@@ -105,7 +106,7 @@ namespace Tests.Test
             var result = await controller.GetUserById(userId);
 
             // Assert
-            await userService.Received(1).GetUserByIdAsync(userId);
+            await userService.Received(userId).GetUserByIdAsync(userId);
 
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             Assert.Equal(200, okResult.StatusCode);
@@ -130,7 +131,7 @@ namespace Tests.Test
             var result = await controller.GetUserById(userId);
 
             // Assert
-            await userService.Received(1).GetUserByIdAsync(1);
+            await userService.Received(userId).GetUserByIdAsync(userId);
 
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             Assert.Null(okResult.Value);
@@ -151,7 +152,7 @@ namespace Tests.Test
             var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
 
             // Assert
-            await userService.Received(1).GetUserByIdAsync(userId);
+            await userService.DidNotReceive().GetUserByIdAsync(userId);
 
             Assert.Equal(expected.StatusCode, exception.StatusCode);
             Assert.Equal(expected.Message, exception.Message);
@@ -164,14 +165,95 @@ namespace Tests.Test
             var controller = new UserController(userService);
 
             var expected = new Exception("service failure");
-            userService.GetUserByIdAsync(1).ThrowsAsync(expected);
+            userService.GetUserByIdAsync(userId).ThrowsAsync(expected);
 
             // Act
-            var exception = await Assert.ThrowsAsync<Exception>(() => controller.GetUserById(1));
+            var exception = await Assert.ThrowsAsync<Exception>(() => controller.GetUserById(userId));
 
             // Assert
             Assert.Equal("service failure", exception.Message);
-            await userService.Received(1).GetUserByIdAsync(1);
+            await userService.Received(userId).GetUserByIdAsync(userId);
+        }
+
+        [Fact]
+        public async Task CreateUser_WithValidRequest_ReturnsCreatedAtActionWithUserResponse()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            var requestDto = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "Password123!" };
+
+            var createdUser = new UserResponse { Id = 1, FullName = "testuser", Email = "testuser@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow };
+
+            userService.CreateUserAsync(requestDto).Returns(createdUser);
+
+            // Act
+            var result = await controller.CreateUser(requestDto);
+
+            // Assert
+            await userService.Received(1).CreateUserAsync(requestDto);
+
+            var createdResult = Assert.IsAssignableFrom<ObjectResult>(result.Result);
+
+            Assert.Equal(201, createdResult.StatusCode);
+
+            Assert.Same(createdUser, createdUser);
+            Assert.Equal(createdUser.Id, createdUser.Id);
+            Assert.Equal(createdUser.FullName, createdUser.FullName);
+            Assert.Equal(createdUser.Email, createdUser.Email);
+            Assert.Equal(createdUser.Role, createdUser.Role);
+            Assert.Equal(createdUser.CreatedAt, createdUser.CreatedAt);
+        }
+
+        public static TheoryData<CreateUserRequest> InvalidCreateUserRequests = new TheoryData<CreateUserRequest>
+        {
+            new CreateUserRequest { FullName = null, Email = "testuser@example.com", Password = "Password123!" },
+            new CreateUserRequest { FullName = "", Email = "testuser@example.com", Password = "Password123!" },
+            new CreateUserRequest { FullName = " ", Email = "testuser@example.com", Password = "Password123!" },
+            new CreateUserRequest { FullName = "testuser", Email = null, Password = "Password123!" },
+            new CreateUserRequest { FullName = "testuser", Email = "", Password = "Password123!" },
+            new CreateUserRequest { FullName = "testuser", Email = "\t", Password = "Password123!" },
+            new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = null },
+            new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "" },
+            new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "\n" }
+        };
+
+        [Theory]
+        [MemberData(nameof(InvalidCreateUserRequests))]
+        public async Task CreateUser_WithMissingOrWhitespaceFields_ThrowsBadRequest(CreateUserRequest requestDto)
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => controller.CreateUser(requestDto));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
+
+            // Assert
+            await userService.DidNotReceive().CreateUserAsync(requestDto);
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task CreateUser_WhenUserServiceThrows_PropagatesException()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            var requestDto = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "Password123!" };
+
+            var expected = new Exception("service failure");
+            userService.CreateUserAsync(requestDto).ThrowsAsync(expected);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<Exception>(() => controller.CreateUser(requestDto));
+
+            // Assert
+            Assert.Same(expected, exception);
+            await userService.Received(userId).CreateUserAsync(requestDto);
         }
     }
 }

@@ -32,15 +32,15 @@ namespace WebApi.Controllers
         }
 
         [HttpPost("CreateUser")]
-        public async Task<ActionResult<UserResponse>> CreateUser([FromBody] CreateUserRequest requestDto)
+        public async Task<ActionResult<UserResponse?>> CreateUser([FromBody] CreateUserRequest requestDto)
         {
             if(requestDto is null)
             {
 
             }
 
-            var createdUser = await _userService.CreateUserAsync(requestDto);
-            return CreatedAtAction(nameof(GetUserById), new { id = createdUser.Id }, createdUser);
+            var createdUser = await _userService.CreateUserAsync(requestDto!);
+            return StatusCode(StatusCodes.Status201Created, createdUser);
         }
 
         [HttpPut("UpdateUser/{id:int}")]
