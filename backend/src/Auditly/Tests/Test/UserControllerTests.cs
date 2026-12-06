@@ -442,5 +442,82 @@ namespace Tests.Test
             Assert.Same(expected, exception);
         }
 
+        [Fact]
+        public async Task SoftDeleteUser_WithValidIdAndExistingUser_ReturnsNoContent()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            userService.SoftDeleteUserAsync(userId).Returns(true);
+
+            // Act
+            var result = await controller.SoftDeleteUser(userId);
+
+            // Assert
+            await userService.Received(1).SoftDeleteUserAsync(userId);
+
+            var noContentResult = Assert.IsType<NoContentResult>(result);
+            Assert.Equal(204, noContentResult.StatusCode);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        [InlineData(int.MinValue)]
+        public async Task SoftDeleteUser_WithIdLessThanOrEqualToZero_ThrowsInvalidArgument(int invalidId)
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => controller.SoftDeleteUser(invalidId));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
+
+            // Assert
+            await userService.DidNotReceive().SoftDeleteUserAsync(Arg.Any<int>());
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task SoftDeleteUser_WhenSoftDeleteUserAsyncReturnsFalse_ReturnsNoContent()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            userService.SoftDeleteUserAsync(userId).Returns(false);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => controller.SoftDeleteUser(userId));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.HandleUnexpected());
+
+            // Assert
+            await userService.Received(1).SoftDeleteUserAsync(userId);
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task SoftDeleteUser_WhenServiceThrowsException_PropagatesException()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            var expected = new Exception("service failure");
+            userService.SoftDeleteUserAsync(userId).ThrowsAsync(expected);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<Exception>(() => controller.SoftDeleteUser(userId));
+
+            // Assert
+            await userService.Received(1).SoftDeleteUserAsync(userId);
+
+            Assert.Same(expected, exception);
+        }
+
     }
 }
