@@ -1,0 +1,66 @@
+<app-auth-background>
+  <div class="register-page w-100 m-auto">
+    <section class="card company-card" aria-labelledby="company-title">
+      <span class="step-badge align-self-start">2. lépés / 2</span>
+      <h1 id="company-title" class="step__title mt-3">Add meg a céged adatait</h1>
+      <p class="step__subtitle">Írd be az adószámod, vagy add meg manuálisan.</p>
+
+      <form class="form step__form" novalidate (submit)="onSubmit($event)">
+        <app-input-field
+          fieldId="company-tax"
+          label="Adószám (NAV lekérdezéshez)"
+          icon="hash"
+          placeholder="12345678-1-42"
+          inputMode="numeric"
+          [error]="error('tax')"
+          [(value)]="company.taxNumber"
+          (blurred)="touch('tax')"
+        />
+
+        <app-input-field
+          fieldId="company-name"
+          label="Cégnév vagy Vállalkozó neve"
+          icon="building"
+          placeholder="Kovács Péter EV"
+          autocomplete="organization"
+          [error]="error('name')"
+          [(value)]="company.name"
+          (blurred)="touch('name')"
+        />
+
+        <app-select-field
+          fieldId="company-tax-form"
+          label="Adózási formátumod"
+          placeholder="KATA-s Egyéni Vállalkozó"
+          [options]="taxFormOptions"
+          [(value)]="company.taxForm"
+        />
+
+        <app-input-field
+          fieldId="company-address"
+          label="Székhely (Irányítószám, Város, Utca, Házszám)"
+          icon="map-pin"
+          placeholder="7621 Pécs, Kossuth Lajos utca 12."
+          autocomplete="street-address"
+          [error]="error('address')"
+          [(value)]="company.address"
+          (blurred)="touch('address')"
+        />
+
+        @if (notice()) {
+          <p class="form__alert form__alert--info" role="status">
+            <app-icon name="alert" [size]="15" [strokeWidth]="2" />
+            <span>{{ notice() }}</span>
+          </p>
+        }
+
+        <app-login-button class="mt-auto pt-4" label="Cég mentése és tovább" />
+      </form>
+
+      <p class="card__footer register-page__footer text-center">
+        Kihagyás és
+        <a class="form__link" [routerLink]="homeRoute">ugrás a főoldalra</a>
+      </p>
+    </section>
+  </div>
+</app-auth-background>

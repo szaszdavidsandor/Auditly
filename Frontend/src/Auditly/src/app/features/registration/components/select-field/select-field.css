@@ -1,0 +1,21 @@
+.field__select {
+  padding-right: 36px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.field__select--empty {
+  color: var(--color-placeholder);
+}
+
+.field__select option {
+  color: var(--color-text);
+  background: var(--color-option-bg);
+}
+
+.field__chevron {
+  position: absolute;
+  right: 12px;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}

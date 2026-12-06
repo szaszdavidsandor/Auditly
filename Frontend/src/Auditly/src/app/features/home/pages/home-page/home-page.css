@@ -1,0 +1,19 @@
+:host {
+  display: block;
+  background: var(--color-bg);
+}
+
+.home-card {
+  max-width: 360px;
+  padding: 48px 32px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-surface-border);
+  border-radius: var(--radius-card);
+}
+
+.home-card__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text);
+}

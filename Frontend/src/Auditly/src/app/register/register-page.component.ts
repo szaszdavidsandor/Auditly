@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthBackground } from '../features/auth/components/auth-background/auth-background';
 import { InputField } from '../features/auth/components/input-field/input-field';
 import { LoginButton } from '../features/auth/components/login-button/login-button';
@@ -9,6 +9,8 @@ import { RememberMe } from '../features/auth/components/remember-me/remember-me'
 import { RoleSelector } from '../features/auth/components/role-selector/role-selector';
 import { RegisterRequest, UserRole } from '../features/auth/models/auth.models';
 import { validateEmail, validatePassword } from '../features/auth/validators/login.validators';
+import { REGISTRATION_STEP_ROUTES } from '../features/registration/models/registration.models';
+import { RegistrationState } from '../features/registration/services/registration-state.service';
 import { Icon } from '../shared/icon/icon';
 
 type Field = 'name' | 'email' | 'password' | 'confirm' | 'terms';
@@ -36,14 +38,16 @@ const FIELD_ORDER: readonly Field[] = ['name', 'email', 'password', 'confirm', '
 })
 export class RegisterPageComponent {
   private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router);
+  private readonly registration = inject(RegistrationState);
+  private readonly saved = this.registration.account();
 
-  protected readonly role = signal<UserRole>('accountant');
-  protected readonly name = signal('');
-  protected readonly email = signal('');
-  protected readonly password = signal('');
-  protected readonly passwordConfirm = signal('');
-  protected readonly termsAccepted = signal(false);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly role = signal<UserRole>(this.saved?.role ?? 'accountant');
+  protected readonly name = signal(this.saved?.name ?? '');
+  protected readonly email = signal(this.saved?.email ?? '');
+  protected readonly password = signal(this.saved?.password ?? '');
+  protected readonly passwordConfirm = signal(this.saved?.password ?? '');
+  protected readonly termsAccepted = signal(this.saved?.termsAccepted ?? false);
 
   private readonly submitted = signal(false);
   private readonly touched = signal(new Set<Field>());
@@ -79,7 +83,6 @@ export class RegisterPageComponent {
   protected onSubmit(event: Event): void {
     event.preventDefault();
     this.submitted.set(true);
-    this.notice.set(null);
 
     const invalid = FIELD_ORDER.find((field) => this.errors()[field]);
     if (invalid) {
@@ -87,6 +90,7 @@ export class RegisterPageComponent {
       return;
     }
 
-    this.notice.set('Az online regisztráció még nem érhető el. A fiók a backend bekötése után hozható létre.');
+    this.registration.setAccount(this.request());
+    this.router.navigateByUrl(REGISTRATION_STEP_ROUTES[this.role()]);
   }
 }

@@ -11,8 +11,8 @@ import { Icon, IconName } from '../../../../shared/icon/icon';
 export class InputField {
   readonly fieldId = input.required<string>();
   readonly label = input.required<string>();
-  readonly icon = input.required<IconName>();
-  readonly type = input<'text' | 'email' | 'password'>('text');
+  readonly icon = input<IconName | null>(null);
+  readonly type = input<'text' | 'email' | 'password' | 'tel'>('text');
   readonly placeholder = input<string>('');
   readonly autocomplete = input<string>('off');
   readonly inputMode = input<string | null>(null);

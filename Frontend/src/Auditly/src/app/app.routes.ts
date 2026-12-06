@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { roleGuard } from './features/auth/guards/role.guard';
+import { registrationStepGuard } from './features/registration/guards/registration-step.guard';
 
 const loadPlaceholder = () =>
   import('./features/auth/pages/placeholder-page/placeholder-page').then((m) => m.PlaceholderPage);
@@ -28,6 +29,20 @@ export const routes: Routes = [
     title: 'Regisztráció | Auditly',
     loadComponent: () =>
       import('./register/register-page.component').then((m) => m.RegisterPageComponent),
+  },
+  {
+    path: 'register/company',
+    title: 'Céges adatok | Auditly',
+    canActivate: [registrationStepGuard('entrepreneur')],
+    loadComponent: () =>
+      import('./features/registration/pages/entrepreneur-company-page/entrepreneur-company-page').then(
+        (m) => m.EntrepreneurCompanyPage,
+      ),
+  },
+  {
+    path: 'home',
+    title: 'Főoldal | Auditly',
+    loadComponent: () => import('./features/home/pages/home-page/home-page').then((m) => m.HomePage),
   },
   {
     path: 'terms',

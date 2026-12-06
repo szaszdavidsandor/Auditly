@@ -61,6 +61,10 @@
   font-size: 12px;
 }
 
+.field__input--plain {
+  padding-left: 12px;
+}
+
 .field__input::placeholder {
   color: var(--color-placeholder);
 }

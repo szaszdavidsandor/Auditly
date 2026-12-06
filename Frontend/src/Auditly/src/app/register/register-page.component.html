@@ -71,14 +71,7 @@
           }
         </div>
 
-        @if (notice()) {
-          <p class="form__alert form__alert--info" role="status">
-            <app-icon name="alert" [size]="15" [strokeWidth]="2" />
-            <span>{{ notice() }}</span>
-          </p>
-        }
-
-        <app-login-button label="Fiók létrehozása" />
+        <app-login-button label="Tovább" />
       </form>
 
       <p class="card__footer register-page__footer text-center">

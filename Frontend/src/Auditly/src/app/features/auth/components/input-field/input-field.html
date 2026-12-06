@@ -2,10 +2,13 @@
   <label class="field__label" [for]="fieldId()">{{ label() }}</label>
 
   <div class="field__control" [class.field__control--invalid]="!!error()">
-    <app-icon class="field__icon" [name]="icon()" [size]="17" />
+    @if (icon(); as iconName) {
+      <app-icon class="field__icon" [name]="iconName" [size]="17" />
+    }
     <input
       #inputEl
       class="field__input"
+      [class.field__input--plain]="!icon()"
       [id]="fieldId()"
       [name]="fieldId()"
       [type]="type()"
