@@ -1,4 +1,3 @@
-﻿using Application.Exceptions;
 using Domain.Interface;
 using Domain.Model;
 using Infrastructure.Data;
@@ -28,17 +27,11 @@ namespace Infrastructure.Repository
 
         public async Task<User?> GetByIdAsync(int id)
         {
-            if (id <= 0)
-                GlobalExceptionHandler.ThrowInvalidArgument();
-
             return await _dbSet.FindAsync(id);
         }
 
         public async Task<User?> GetByEmailAsync(string email)
         {
-            if (string.IsNullOrWhiteSpace(email))
-                GlobalExceptionHandler.ThrowInvalidArgument();
-
             var user = await _dbSet.FirstOrDefaultAsync(u => u.Email == email);
 
             return user;
@@ -46,9 +39,6 @@ namespace Infrastructure.Repository
 
         public async Task<User?> AddAsync(User user)
         {
-            if (user is null)
-                GlobalExceptionHandler.ThrowInvalidArgument();
-
             await _dbSet.AddAsync(user);
             await _context.SaveChangesAsync();
             return user;
@@ -56,33 +46,18 @@ namespace Infrastructure.Repository
 
         public async Task<User?> UpdateAsync(User user)
         {
-            if (user is null)
-                GlobalExceptionHandler.ThrowInvalidArgument();
-
             _dbSet.Update(user);
 
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                GlobalExceptionHandler.ThrowNotFound();
-            }
+            await _context.SaveChangesAsync();
 
             return user;
         }
 
         public async Task<bool> SoftDeleteAsync(int id)
         {
-            if (id <= 0)
-                GlobalExceptionHandler.ThrowInvalidArgument();
-
             var user = await _dbSet.FindAsync(id);
-            if (user == null)
-                GlobalExceptionHandler.ThrowNotFound();
 
-            _dbSet.Remove(user);
+            _dbSet.Remove(user!);
             await _context.SaveChangesAsync();
             return true;
         }
