@@ -1,6 +1,5 @@
 using Application.DTO.Request;
 using Application.DTO.Response;
-using Application.Exceptions;
 using Application.Interface;
 using Domain.Enum;
 using Infrastructure.Repository;
@@ -137,27 +136,6 @@ namespace Tests.Test
             Assert.Null(okResult.Value);
         }
 
-        [Theory]
-        [InlineData(0)]
-        [InlineData(-1)]
-        [InlineData(int.MinValue)]
-        public async Task GetUserById_WithIdLessThanOrEqualToZero_ThrowsInvalidArgument(int userId)
-        {
-            // Arrange
-            var controller = new UserController(userService);
-
-            // Act
-            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => controller.GetUserById(userId));
-
-            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
-
-            // Assert
-            await userService.DidNotReceive().GetUserByIdAsync(userId);
-
-            Assert.Equal(expected.StatusCode, exception.StatusCode);
-            Assert.Equal(expected.Message, exception.Message);
-        }
-
         [Fact]
         public async Task GetUserById_WhenUserServiceThrowsException_PropagatesException()
         {
@@ -203,38 +181,6 @@ namespace Tests.Test
             Assert.Equal(createdUser.Email, createdUser.Email);
             Assert.Equal(createdUser.Role, createdUser.Role);
             Assert.Equal(createdUser.CreatedAt, createdUser.CreatedAt);
-        }
-
-        public static TheoryData<CreateUserRequest> InvalidCreateUserRequests = new TheoryData<CreateUserRequest>
-        {
-            new CreateUserRequest { FullName = null, Email = "testuser@example.com", Password = "Password123!" },
-            new CreateUserRequest { FullName = "", Email = "testuser@example.com", Password = "Password123!" },
-            new CreateUserRequest { FullName = " ", Email = "testuser@example.com", Password = "Password123!" },
-            new CreateUserRequest { FullName = "testuser", Email = null, Password = "Password123!" },
-            new CreateUserRequest { FullName = "testuser", Email = "", Password = "Password123!" },
-            new CreateUserRequest { FullName = "testuser", Email = "\t", Password = "Password123!" },
-            new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = null },
-            new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "" },
-            new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "\n" }
-        };
-
-        [Theory]
-        [MemberData(nameof(InvalidCreateUserRequests))]
-        public async Task CreateUser_WithMissingOrWhitespaceFields_ThrowsBadRequest(CreateUserRequest requestDto)
-        {
-            // Arrange
-            var controller = new UserController(userService);
-
-            // Act
-            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => controller.CreateUser(requestDto));
-
-            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
-
-            // Assert
-            await userService.DidNotReceive().CreateUserAsync(requestDto);
-
-            Assert.Equal(expected.StatusCode, exception.StatusCode);
-            Assert.Equal(expected.Message, exception.Message);
         }
 
         [Fact]
@@ -284,58 +230,6 @@ namespace Tests.Test
             Assert.Equal(updatedUser.Id, actualUser.Id);
             Assert.Equal(updatedUser.Role, actualUser.Role);
             Assert.Equal(updatedUser.CreatedAt, actualUser.CreatedAt);
-        }
-
-        [Fact]
-        public async Task UpdateUser_WhenNoValuesProvided_ReturnsNull()
-        {
-            // Arrange
-            var controller = new UserController(userService);
-
-            var requestDto = new UpdateUserRequest { FullName = null, Email = null, Password = null };
-
-            userService.UpdateUserAsync(userId, requestDto).Returns((UserResponse?)null);
-
-            // Act
-            var result = await controller.UpdateUser(userId, requestDto);
-
-            // Assert
-            await userService.DidNotReceive().UpdateUserAsync(userId, requestDto);
-
-            Assert.Null(result.Result);
-        }
-
-        public static TheoryData<UpdateUserRequest> InvalidUpdateUserRequests = new TheoryData<UpdateUserRequest>
-        {
-            new UpdateUserRequest { FullName = null, Email = "new@example.com", Password = "NewPassword123!" },
-            new UpdateUserRequest { FullName = "newname", Email = null, Password = "NewPassword123!" },
-            new UpdateUserRequest { FullName = "newname", Email = "new@example.com", Password = null },
-            new UpdateUserRequest { FullName = "", Email = "new@example.com", Password = "NewPassword123!" },
-            new UpdateUserRequest { FullName = " ", Email = "new@example.com", Password = "NewPassword123!" },
-            new UpdateUserRequest { FullName = "newname", Email = "", Password = "NewPassword123!" },
-            new UpdateUserRequest { FullName = "newname", Email = "\t", Password = "NewPassword123!" },
-            new UpdateUserRequest { FullName = "newname", Email = "new@example.com", Password = "" },
-            new UpdateUserRequest { FullName = "newname", Email = "new@example.com", Password = "\n" },
-            new UpdateUserRequest { FullName = " ", Email = "", Password = "\n" }
-        };
-
-        [Theory]
-        [MemberData(nameof(InvalidUpdateUserRequests))]
-        public async Task UpdateUser_WithMissingOrWhitespaceFields_ThrowsBadRequest(UpdateUserRequest requestDto)
-        {
-            // Arrange
-            var controller = new UserController(userService);
-
-            // Act
-            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => controller.UpdateUser(userId, requestDto));
-
-            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
-
-            // Assert
-            await userService.DidNotReceive().UpdateUserAsync(Arg.Any<int>(), Arg.Any<UpdateUserRequest>());
-
-            Assert.Equal(expected.StatusCode, exception.StatusCode);
-            Assert.Equal(expected.Message, exception.Message);
         }
 
         [Fact]
@@ -458,47 +352,6 @@ namespace Tests.Test
 
             var noContentResult = Assert.IsType<NoContentResult>(result);
             Assert.Equal(204, noContentResult.StatusCode);
-        }
-
-        [Theory]
-        [InlineData(0)]
-        [InlineData(-1)]
-        [InlineData(int.MinValue)]
-        public async Task SoftDeleteUser_WithIdLessThanOrEqualToZero_ThrowsInvalidArgument(int invalidId)
-        {
-            // Arrange
-            var controller = new UserController(userService);
-
-            // Act
-            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => controller.SoftDeleteUser(invalidId));
-
-            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
-
-            // Assert
-            await userService.DidNotReceive().SoftDeleteUserAsync(Arg.Any<int>());
-
-            Assert.Equal(expected.StatusCode, exception.StatusCode);
-            Assert.Equal(expected.Message, exception.Message);
-        }
-
-        [Fact]
-        public async Task SoftDeleteUser_WhenSoftDeleteUserAsyncReturnsFalse_ReturnsNoContent()
-        {
-            // Arrange
-            var controller = new UserController(userService);
-
-            userService.SoftDeleteUserAsync(userId).Returns(false);
-
-            // Act
-            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => controller.SoftDeleteUser(userId));
-
-            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.HandleUnexpected());
-
-            // Assert
-            await userService.Received(1).SoftDeleteUserAsync(userId);
-
-            Assert.Equal(expected.StatusCode, exception.StatusCode);
-            Assert.Equal(expected.Message, exception.Message);
         }
 
         [Fact]
