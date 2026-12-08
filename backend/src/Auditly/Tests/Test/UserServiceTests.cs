@@ -67,7 +67,7 @@ namespace Tests.Test
             var actualUsers = userServiceResult.ToList();
 
             //  Assert
-            await userRepository.GetAllAsync().Received(1);
+            await userRepository.Received(1).GetAllAsync();
 
             Assert.IsAssignableFrom<IEnumerable<UserResponse>>(userServiceResult);
 
@@ -96,7 +96,7 @@ namespace Tests.Test
             var actualUsers = userServiceResult.ToList();
 
             // Assert
-            await userRepository.GetAllAsync().Received(1);
+            await userRepository.Received(1).GetAllAsync();
             Assert.NotNull(userServiceResult);
             Assert.IsAssignableFrom<IEnumerable<UserResponse>>(userServiceResult);
             Assert.Empty(actualUsers);

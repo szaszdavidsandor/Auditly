@@ -35,7 +35,7 @@ namespace Tests.Test
             var result = await controller.GetAllUsers();
 
             // Assert
-            await userService.Received(userId).GetAllUsersAsync();
+            await userService.Received(1).GetAllUsersAsync();
 
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             Assert.Equal(200, okResult.StatusCode);
@@ -65,7 +65,7 @@ namespace Tests.Test
             var result = await controller.GetAllUsers();
 
             // Assert
-            await userService.Received(userId).GetAllUsersAsync();
+            await userService.Received(1).GetAllUsersAsync();
 
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             Assert.Equal(200, okResult.StatusCode);
@@ -86,7 +86,7 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => controller.GetAllUsers());
 
             // Assert
-            await userService.Received(userId).GetAllUsersAsync();
+            await userService.Received(1).GetAllUsersAsync();
 
             Assert.Equal("Service error", exception.Message);
         }
@@ -105,7 +105,7 @@ namespace Tests.Test
             var result = await controller.GetUserById(userId);
 
             // Assert
-            await userService.Received(userId).GetUserByIdAsync(userId);
+            await userService.Received(1).GetUserByIdAsync(userId);
 
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             Assert.Equal(200, okResult.StatusCode);
@@ -130,7 +130,7 @@ namespace Tests.Test
             var result = await controller.GetUserById(userId);
 
             // Assert
-            await userService.Received(userId).GetUserByIdAsync(userId);
+            await userService.Received(1).GetUserByIdAsync(userId);
 
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             Assert.Null(okResult.Value);
@@ -150,7 +150,7 @@ namespace Tests.Test
 
             // Assert
             Assert.Equal("service failure", exception.Message);
-            await userService.Received(userId).GetUserByIdAsync(userId);
+            await userService.Received(1).GetUserByIdAsync(userId);
         }
 
         [Fact]
@@ -199,7 +199,7 @@ namespace Tests.Test
 
             // Assert
             Assert.Same(expected, exception);
-            await userService.Received(userId).CreateUserAsync(requestDto);
+            await userService.Received(1).CreateUserAsync(requestDto);
         }
 
         [Fact]
