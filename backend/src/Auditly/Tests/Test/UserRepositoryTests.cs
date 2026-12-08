@@ -134,8 +134,8 @@ namespace Tests.Test
         [Fact]
         public async Task GetAllAsync_WhenDatabaseThrowsException_PropagatesException()
         {
-            //  Arrange
-            ((IAsyncEnumerable<User>)dbSet).Throws(new Exception("Database error"));
+            //  Arrange;
+            ((IAsyncEnumerable<User>)dbSet).GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             context.Set<User>().Returns(dbSet);
 
