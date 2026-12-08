@@ -484,7 +484,7 @@ namespace Tests.Test
             Assert.NotNull(userRepositoryResult);
 
             Assert.Equal(existingUser.FullName, userRepositoryResult.FullName);
-            Assert.Equal(user.FullName, userRepositoryResult.Email);
+            Assert.Equal(user.Email, userRepositoryResult.Email);
             Assert.Equal(existingUser.PasswordHash, userRepositoryResult.PasswordHash);
             Assert.Equal(existingUser.PasswordSalt, userRepositoryResult.PasswordSalt);
         }
@@ -614,8 +614,12 @@ namespace Tests.Test
 
             var userRepository = new UserRepository(context);
 
+            DateTime beforeDelete = DateTime.UtcNow;
+
             //  Act
             var userRepositoryResult = await userRepository.SoftDeleteAsync(userId);
+
+            DateTime afterDelete = DateTime.UtcNow;
 
             //  Assert
             await dbSet.Received(1).FindAsync(userId);
@@ -623,8 +627,6 @@ namespace Tests.Test
             dbSet.Received(1).Update(existingUser);
 
             await context.Received(1).SaveChangesAsync();
-
-            Assert.False(existingUser.IsDeleted);
 
             Assert.True(userRepositoryResult);
 
@@ -638,7 +640,7 @@ namespace Tests.Test
 
             Assert.NotNull(userAfterDelete.DeletedAt);
 
-            Assert.InRange(userAfterDelete.DeletedAt.Value, existingUser.DeletedAt.Value, userAfterDelete.DeletedAt.Value);
+            Assert.InRange(userAfterDelete.DeletedAt.Value, beforeDelete, afterDelete);
         }
 
         [Fact]
