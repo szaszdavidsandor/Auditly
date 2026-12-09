@@ -911,7 +911,9 @@ namespace Tests.Test
             userRepository.GetByIdAsync(userId).Returns(existingUser);
             userRepository.UpdateAsync(Arg.Any<User>()).Returns(existingUser);
 
-            var result = await userService.UpdateUserAsync(userId, requestDto);
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.UpdateUserAsync(userId, requestDto));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
 
             // Assert
             await userRepository.DidNotReceive().GetByIdAsync(Arg.Any<int>());
@@ -920,7 +922,8 @@ namespace Tests.Test
 
             await userRepository.DidNotReceive().UpdateAsync(Arg.Any<User>());
 
-            Assert.Null(result);
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
         }
 
         [Fact]
