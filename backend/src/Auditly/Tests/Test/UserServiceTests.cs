@@ -145,20 +145,25 @@ namespace Tests.Test
         }
 
         [Fact]
-        public async Task GetUserByIdAsync_WhenUserNotFound_ReturnsNull()
+        public async Task GetUserByIdAsync_WhenUserNotFound_ThrowNotFound()
         {
             //  Arrange
             var userService = new UserService(userRepository, passwordHasher);
 
             int userId = 99;
-    
-            //  Act
+
             userRepository.GetByIdAsync(userId).Returns((User?)null);
 
-            var userServiceResult = await userService.GetUserByIdAsync(userId);
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.GetUserByIdAsync(userId));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowNotFound());
 
             //  Assert
-            Assert.Null(userServiceResult);
+            await userRepository.Received(1).GetByIdAsync(userId);
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
         }
 
         [Fact]
@@ -556,7 +561,7 @@ namespace Tests.Test
         }
 
         [Fact]
-        public async Task UpdateUserAsync_WhenUserNotFound_ReturnsNull()
+        public async Task UpdateUserAsync_WhenUserNotFound_ThrowNotFound()
         {
             // Arrange
             var userService = new UserService(userRepository, passwordHasher);
@@ -569,20 +574,22 @@ namespace Tests.Test
                 Password = "NewPassword123!"
             };
 
-            // Act
-            
             userRepository.GetByIdAsync(userId).Returns((User?)null);
 
-            var result = await userService.UpdateUserAsync(userId, requestDto);
+            // Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.UpdateUserAsync(userId, requestDto));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowNotFound());
 
             // Assert
-            await userRepository.Received(1).GetByIdAsync(Arg.Any<int>());
+            await userRepository.Received(1).GetByIdAsync(userId);
 
             passwordHasher.DidNotReceive().Hash(Arg.Any<string>());
 
             await userRepository.DidNotReceive().UpdateAsync(Arg.Any<User>());
 
-            Assert.Null(result);
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
         }
 
         [Fact]
