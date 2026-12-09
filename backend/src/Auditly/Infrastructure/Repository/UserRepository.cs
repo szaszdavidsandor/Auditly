@@ -41,23 +41,32 @@ namespace Infrastructure.Repository
         {
             await _dbSet.AddAsync(user);
             await _context.SaveChangesAsync();
-            return user;
+
+            var response = await _dbSet.FindAsync(user.Id);
+
+            return response;
         }
 
         public async Task<User?> UpdateAsync(User user)
         {
-            _dbSet.Update(user);
+            await _dbSet.FindAsync(user.Id);
 
+            _dbSet.Update(user);
             await _context.SaveChangesAsync();
 
-            return user;
+            var response = await _dbSet.FindAsync(user.Id);
+
+            return response;
         }
 
         public async Task<bool> SoftDeleteAsync(int id)
         {
             var user = await _dbSet.FindAsync(id);
 
-            _dbSet.Remove(user!);
+            user!.IsDeleted = true;
+            user.DeletedAt = DateTime.UtcNow;
+
+            _dbSet.Update(user);
             await _context.SaveChangesAsync();
             return true;
         }
