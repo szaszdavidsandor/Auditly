@@ -97,34 +97,57 @@ namespace Application.Services
             if (id <= 0 || requestDto is null)
                 GlobalExceptionHandler.ThrowInvalidArgument();
 
+            if (requestDto.FullName is null &&
+                requestDto.Email is null &&
+                requestDto.Password is null)
+                return null;
+
+            if (string.IsNullOrWhiteSpace(requestDto.FullName))
+            {
+                if (requestDto.FullName is not null)
+                {
+                    GlobalExceptionHandler.ThrowInvalidArgument();
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(requestDto.Email))
+            {
+                if (requestDto.Email is not null)
+                {
+                    GlobalExceptionHandler.ThrowInvalidArgument();
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(requestDto.Password))
+            {
+                if (requestDto.Password is not null)
+                {
+                    GlobalExceptionHandler.ThrowInvalidArgument();
+                }
+            }
+
             var user = await _userRepository.GetByIdAsync(id);
             if (user is null)
                 GlobalExceptionHandler.ThrowNotFound();
 
             bool isUpdated = false;
 
-            if (!string.IsNullOrWhiteSpace(requestDto.FullName))
+            if (user.FullName != requestDto.FullName && requestDto.FullName is not null)
             {
-                if (user.FullName != requestDto.FullName)
-                {
-                    user.FullName = requestDto.FullName;
-                    isUpdated = true;
-                }
+                user.FullName = requestDto.FullName;
+                isUpdated = true;
             }
 
-            if (!string.IsNullOrWhiteSpace(requestDto.Email))
+            if (user.Email != requestDto.Email && requestDto.Email is not null)
             {
-                if (user.Email != requestDto.Email)
-                {
-                    user.Email = requestDto.Email;
-                    isUpdated = true;
-                }
+                user.Email = requestDto.Email;
+                isUpdated = true;
             }
 
-            if (!string.IsNullOrWhiteSpace(requestDto.Password))
+            if (requestDto.Password is not null)
             {
                 var passwordResult = _passwordHasher.Hash(requestDto.Password);
-                if (!(user.PasswordHash == passwordResult.hash))
+                if (user.PasswordHash != passwordResult.hash)
                 {
                     user.PasswordHash = passwordResult.hash;
                     user.PasswordSalt = passwordResult.salt;
