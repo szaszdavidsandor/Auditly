@@ -334,7 +334,7 @@ namespace Tests.Test
 
             passwordHasher.Hash(requestDto.Password).Returns((createdUser.PasswordHash, createdUser.PasswordSalt));
 
-            userRepository.GetByEmailAsync(requestDto.Email).Returns(existingUser);
+            userRepository.GetByEmailAsync(requestDto.Email).Returns((User?)null);
 
             userRepository.AddAsync(Arg.Any<User>()).Returns(createdUser);
 
