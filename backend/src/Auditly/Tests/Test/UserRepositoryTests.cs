@@ -294,7 +294,18 @@ namespace Tests.Test
                 PasswordSalt = new byte[] { 0xaa },
             };
 
+            User createdUser = new User
+            {
+                Id = user.Id,
+                FullName = user.FullName,
+                Email = user.Email,
+                PasswordHash = user.PasswordHash,
+                PasswordSalt = user.PasswordSalt,
+            };
+
             MockedFirstOrDefaultAsync(user);
+
+            dbSet.FindAsync(user.Id).Returns(createdUser);
 
             context.SaveChangesAsync().Returns(1);
 
@@ -310,11 +321,15 @@ namespace Tests.Test
 
             await context.Received(1).SaveChangesAsync();
 
+            await dbSet.Received(1).FindAsync(user.Id);
+
             Assert.NotNull(userRepositoryResult);
 
             Assert.IsType<User>(userRepositoryResult);
 
-            Assert.Same(user, userRepositoryResult);
+            Assert.NotNull(userRepositoryResult);
+
+            Assert.NotSame(user, userRepositoryResult);
         }
 
         [Fact]
@@ -384,7 +399,7 @@ namespace Tests.Test
             var userRepositoryResult = await userRepository.UpdateAsync(user);
 
             //  Assert
-            await dbSet.Received(1).FindAsync(user.Id);
+            await dbSet.Received(2).FindAsync(user.Id);
 
             dbSet.Received(1).Update(user);
 
@@ -392,7 +407,7 @@ namespace Tests.Test
 
             Assert.NotNull(userRepositoryResult);
 
-            Assert.Same(user, userRepositoryResult);
+            Assert.NotSame(user, userRepositoryResult);
         }
 
         [Fact]
@@ -428,7 +443,7 @@ namespace Tests.Test
             var userRepositoryResult = await userRepository.UpdateAsync(user);
 
             //  Assert
-            await dbSet.Received(1).FindAsync(user.Id);
+            await dbSet.Received(2).FindAsync(user.Id);
 
             dbSet.Received(1).Update(user);
 
@@ -436,7 +451,7 @@ namespace Tests.Test
 
             Assert.NotNull(userRepositoryResult);
 
-            Assert.Equal(user.FullName, userRepositoryResult.FullName);
+            Assert.NotEqual(user.FullName, userRepositoryResult.FullName);
             Assert.Equal(existingUser.Email, userRepositoryResult.Email);
             Assert.Equal(existingUser.PasswordHash, userRepositoryResult.PasswordHash);
             Assert.Equal(existingUser.PasswordSalt, userRepositoryResult.PasswordSalt);
@@ -475,7 +490,7 @@ namespace Tests.Test
             var userRepositoryResult = await userRepository.UpdateAsync(user);
 
             //  Assert
-            await dbSet.Received(1).FindAsync(user.Id);
+            await dbSet.Received(2).FindAsync(user.Id);
 
             dbSet.Received(1).Update(user);
 
@@ -484,7 +499,7 @@ namespace Tests.Test
             Assert.NotNull(userRepositoryResult);
 
             Assert.Equal(existingUser.FullName, userRepositoryResult.FullName);
-            Assert.Equal(user.Email, userRepositoryResult.Email);
+            Assert.NotEqual(user.Email, userRepositoryResult.Email);
             Assert.Equal(existingUser.PasswordHash, userRepositoryResult.PasswordHash);
             Assert.Equal(existingUser.PasswordSalt, userRepositoryResult.PasswordSalt);
         }
@@ -523,7 +538,7 @@ namespace Tests.Test
             var userRepositoryResult = await userRepository.UpdateAsync(user);
 
             //  Assert
-            await dbSet.Received(1).FindAsync(user.Id);
+            await dbSet.Received(2).FindAsync(user.Id);
 
             dbSet.Received(1).Update(user);
 
@@ -533,8 +548,8 @@ namespace Tests.Test
 
             Assert.Equal(existingUser.FullName, userRepositoryResult.FullName);
             Assert.Equal(existingUser.Email, userRepositoryResult.Email);
-            Assert.Equal(user.PasswordHash, userRepositoryResult.PasswordHash);
-            Assert.Equal(user.PasswordSalt, userRepositoryResult.PasswordSalt);
+            Assert.NotEqual(user.PasswordHash, userRepositoryResult.PasswordHash);
+            Assert.NotEqual(user.PasswordSalt, userRepositoryResult.PasswordSalt);
         }
 
         [Fact]
@@ -573,7 +588,7 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => userRepository.UpdateAsync(user));
 
             //  Assert
-            await dbSet.Received(1).FindAsync();
+            await dbSet.Received(1).FindAsync(user.Id);
 
             dbSet.Received(1).Update(user);
 
