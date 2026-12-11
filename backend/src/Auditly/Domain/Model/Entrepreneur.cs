@@ -28,10 +28,6 @@ public class Entrepreneur
     [MaxLength(13)]
     public string TaxNumber { get; set; } = string.Empty;
 
-    [Required]
-    
-    public string Iban { get; set; } = string.Empty;
-
 
 
     public int? LocationId { get; set; }

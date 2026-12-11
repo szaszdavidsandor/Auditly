@@ -9,11 +9,6 @@ namespace Application.DTO.Request
         public string FullName { get; set; }
 
         [Required]
-        [EmailAddress]
-        [MaxLength(100)]
-        public string Email { get; set; }
-
-        [Required]
         [MaxLength(100)]
         public string Password { get; set; }
 
@@ -29,8 +24,5 @@ namespace Application.DTO.Request
         [MaxLength(34)]
         public string Iban { get; set; }
 
-        [Required]
-        [MaxLength(30)]
-        public string Phone { get; set; }
     }
 }

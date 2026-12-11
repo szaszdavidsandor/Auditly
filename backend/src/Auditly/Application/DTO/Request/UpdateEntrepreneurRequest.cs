@@ -7,9 +7,6 @@ namespace Application.DTO.Request
 {
     public class UpdateEntrepreneurRequest
     {
-        [EmailAddress]
-        [MaxLength(100)]
-        public string? Email { get; set; }
 
         [MaxLength(100)]
         public string? Password { get; set; }
@@ -22,8 +19,5 @@ namespace Application.DTO.Request
 
         [MaxLength(34)]
         public string? Iban { get; set; }
-
-        [MaxLength(30)]
-        public string? Phone { get; set; }
     }
 }
