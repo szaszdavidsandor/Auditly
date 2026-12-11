@@ -1,0 +1,62 @@
+.form__cols > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.accountant-card {
+  max-width: 612px;
+  min-height: 464px;
+  padding: 34px 34px 30px;
+}
+
+.close-btn {
+  width: 22px;
+  height: 22px;
+  color: var(--color-text-secondary);
+  background: var(--color-input-bg);
+  border: 1px solid var(--color-input-border);
+  border-radius: 50%;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.close-btn:hover {
+  color: var(--color-text);
+  border-color: var(--color-primary);
+}
+
+.tip {
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--color-primary-text);
+  background: rgba(52, 124, 242, 0.1);
+  border: 1px solid rgba(52, 124, 242, 0.3);
+  border-radius: var(--radius-control);
+}
+
+.back-link {
+  font-size: 11px;
+  color: var(--color-text-faint);
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: var(--color-text);
+}
+
+.submit-btn {
+  width: 190px;
+}
+
+@media (max-width: 480px) {
+  .accountant-card {
+    padding: 26px 20px 24px;
+  }
+
+  .submit-btn {
+    width: auto;
+    flex: 1;
+  }
+}

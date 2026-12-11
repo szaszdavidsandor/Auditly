@@ -40,6 +40,15 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'register/accountant',
+    title: 'Könyvelői fiók regisztrálása | Auditly',
+    canActivate: [registrationStepGuard('accountant')],
+    loadComponent: () =>
+      import('./features/registration/pages/accountant-profile-page/accountant-profile-page').then(
+        (m) => m.AccountantProfilePage,
+      ),
+  },
+  {
     path: 'home',
     title: 'Főoldal | Auditly',
     loadComponent: () => import('./features/home/pages/home-page/home-page').then((m) => m.HomePage),

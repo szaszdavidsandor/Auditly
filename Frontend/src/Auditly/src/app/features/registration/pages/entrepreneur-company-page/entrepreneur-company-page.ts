@@ -8,11 +8,17 @@ import { Icon } from '../../../../shared/icon/icon';
 import { SelectField } from '../../components/select-field/select-field';
 import { HOME_ROUTE, SAVE_UNAVAILABLE_MESSAGE, TAX_FORM_OPTIONS } from '../../models/registration.models';
 import { RegistrationState } from '../../services/registration-state.service';
-import { formatTaxNumber, required, validateAddress, validateTaxNumber } from '../../validators/registration.validators';
+import {
+  formatTaxNumber,
+  required,
+  validateAddress,
+  validatePhone,
+  validateTaxNumber,
+} from '../../validators/registration.validators';
 
-type Field = 'tax' | 'name' | 'address';
+type Field = 'tax' | 'name' | 'phone' | 'address';
 
-const FIELD_ORDER: readonly Field[] = ['tax', 'name', 'address'];
+const FIELD_ORDER: readonly Field[] = ['tax', 'name', 'phone', 'address'];
 
 @Component({
   selector: 'app-entrepreneur-company-page',
@@ -40,6 +46,7 @@ export class EntrepreneurCompanyPage {
   private readonly errors = computed<Record<Field, string | null>>(() => ({
     tax: validateTaxNumber(this.company.taxNumber()),
     name: required(this.company.name(), 'Add meg a cégnevet vagy a vállalkozó nevét.'),
+    phone: validatePhone(this.company.phone()),
     address: validateAddress(this.company.address()),
   }));
 

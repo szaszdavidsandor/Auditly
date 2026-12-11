@@ -28,6 +28,19 @@
           (blurred)="touch('name')"
         />
 
+        <app-input-field
+          fieldId="company-phone"
+          label="Telefonszám"
+          type="tel"
+          icon="phone"
+          placeholder="+36 30 123 4567"
+          autocomplete="tel"
+          inputMode="tel"
+          [error]="error('phone')"
+          [(value)]="company.phone"
+          (blurred)="touch('phone')"
+        />
+
         <app-select-field
           fieldId="company-tax-form"
           label="Adózási formátumod"
