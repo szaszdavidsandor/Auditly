@@ -42,7 +42,7 @@ namespace Infrastructure.Repository
 
         public async Task<Entrepreneur?> UpdateAsync(Entrepreneur entrepreneur)
         {
-            entrepreneur.UpdatedAt = DateTime.UtcNow;
+            await _dbSet.FindAsync(entrepreneur.Id);
 
             _dbSet.Update(entrepreneur);
             await _context.SaveChangesAsync();

@@ -40,6 +40,7 @@ namespace Infrastructure
                 options.UseNpgsql(connectionString));
 
             services.AddScoped<IUserRepository, UserRepository>();
+            services.AddScoped<IEntrepreneurRepository, EntrepreneurRepository>();
             services.AddScoped<IPasswordHasher, PasswordHasher>();
 
             return services;

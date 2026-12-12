@@ -95,10 +95,8 @@ namespace Infrastructure.Data
             // ==========================================
             modelBuilder.Entity<Entrepreneur>(entity =>
             {
-                entity.HasIndex(e => e.Iban).IsUnique();
                 entity.HasIndex(e => e.TaxNumber).IsUnique();
                 entity.HasIndex(e => e.CompanyName).IsUnique();
-                entity.HasIndex(e => e.Phone).IsUnique();
             }
             );
 

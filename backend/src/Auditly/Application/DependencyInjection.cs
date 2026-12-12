@@ -9,6 +9,7 @@ namespace Application
         public static IServiceCollection RegisterApplication(IServiceCollection services)
         {
             services.AddScoped<IUserService, UserService>();
+            services.AddScoped<IEntrepreneurService, EntrepreneurService>();
 
             return services;
         }
