@@ -30,6 +30,13 @@ namespace Infrastructure.Repository
             return await _dbSet.FindAsync(id);
         }
 
+        public async Task<Entrepreneur?> GetByTaxNumberAsync(string taxNumber)
+        {
+            var entrepreneur = await _dbSet.FirstOrDefaultAsync(u => u.TaxNumber == taxNumber);
+
+            return entrepreneur;
+        }
+
         public async Task<Entrepreneur?> AddAsync(Entrepreneur entrepreneur)
         {
             await _dbSet.AddAsync(entrepreneur);

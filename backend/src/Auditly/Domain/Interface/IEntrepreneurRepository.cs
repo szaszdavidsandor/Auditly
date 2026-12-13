@@ -10,6 +10,8 @@ namespace Domain.Interface
 
         Task<Entrepreneur?> GetByIdAsync(int id);
 
+        Task<Entrepreneur?> GetByTaxNumberAsync(string taxNumber);
+
         Task<Entrepreneur?> AddAsync(Entrepreneur entity);
 
         Task<Entrepreneur?> UpdateAsync(Entrepreneur entity);
