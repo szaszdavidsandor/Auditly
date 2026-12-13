@@ -93,17 +93,11 @@ namespace Infrastructure.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Iban")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
 
                     b.Property<int?>("LocationId")
                         .HasColumnType("integer");
-
-                    b.Property<string>("Phone")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)");
 
                     b.Property<int?>("SpecializationId")
                         .HasColumnType("integer");
@@ -124,13 +118,7 @@ namespace Infrastructure.Migrations
                     b.HasIndex("CompanyName")
                         .IsUnique();
 
-                    b.HasIndex("Iban")
-                        .IsUnique();
-
                     b.HasIndex("LocationId");
-
-                    b.HasIndex("Phone")
-                        .IsUnique();
 
                     b.HasIndex("SpecializationId");
 

@@ -5,6 +5,9 @@ namespace Application.DTO.Request
     public class CreateEntrepreneurRequest
     {
         [Required]
+        public int UserId { get; set; }
+
+        [Required]
         [MaxLength(100)]
         public string CompanyName { get; set; }
 

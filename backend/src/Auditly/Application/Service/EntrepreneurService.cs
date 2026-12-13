@@ -14,12 +14,13 @@ namespace Application.Services
     public class EntrepreneurService : IEntrepreneurService
     {
         private readonly IEntrepreneurRepository _entrepreneurRepository;
-        private readonly IPasswordHasher _passwordHasher;
 
-        public EntrepreneurService(IEntrepreneurRepository entrepreneurRepository, IPasswordHasher passwordHasher)
+        private readonly IUserRepository _userRepository;
+
+        public EntrepreneurService(IEntrepreneurRepository entrepreneurRepository, IUserRepository userRepository)
         {
             _entrepreneurRepository = entrepreneurRepository;
-            _passwordHasher = passwordHasher;
+            _userRepository = userRepository;
         }
 
         public async Task<IEnumerable<EntrepreneurResponse?>> GetAllEntrepreneursAsync()
@@ -35,8 +36,8 @@ namespace Application.Services
                 CompanyName = entrepreneurs.CompanyName,
                 LocationId = entrepreneurs.LocationId,
                 SpecializationId = entrepreneurs.SpecializationId,
-                CreatedAt = entrepreneurs.User.CreatedAt,
-                UpdatedAt = entrepreneurs.User.UpdatedAt,
+                CreatedAt = entrepreneurs.CreatedAt,
+                UpdatedAt = entrepreneurs.UpdatedAt,
             });
         }
 
@@ -56,8 +57,8 @@ namespace Application.Services
                 CompanyName = entrepreneur.CompanyName,
                 LocationId = entrepreneur.LocationId,
                 SpecializationId = entrepreneur.SpecializationId,
-                CreatedAt = entrepreneur.User.CreatedAt,
-                UpdatedAt = entrepreneur.User.UpdatedAt,
+                CreatedAt = entrepreneur.CreatedAt,
+                UpdatedAt = entrepreneur.UpdatedAt,
             };
         }
 
@@ -98,7 +99,10 @@ namespace Application.Services
                 return false;
 
 
-            int vatCode = value[9];
+            if (!(value[9] >= '0' && value[9] <= '9'))
+                return false;
+
+            int vatCode = int.Parse(value[9].ToString());
             if (!VatCodes.Contains(vatCode))
                 return false;
 
@@ -131,8 +135,18 @@ namespace Application.Services
             if (!IsValidTaxNumber(requestDto.TaxNumber))
                 GlobalExceptionHandler.ThrowInvalidArgument();
 
+            if(await _entrepreneurRepository.GetByTaxNumberAsync(requestDto.TaxNumber) is not null)
+                GlobalExceptionHandler.ThrowTaxNumberAlreadyExists();
+
+            if (requestDto.UserId <= 0)
+                GlobalExceptionHandler.ThrowInvalidArgument();
+
+            if (await _userRepository.GetByIdAsync(requestDto.UserId) is null)
+                GlobalExceptionHandler.ThrowNotFound();
+
             var entrepreneur = new Entrepreneur
             {
+                UserId = requestDto.UserId,
                 CompanyName = requestDto.CompanyName,
                 TaxNumber = requestDto.TaxNumber,
             };
@@ -143,13 +157,13 @@ namespace Application.Services
 
             return new EntrepreneurResponse
             {
-                Id = entrepreneur.Id,
-                UserId = entrepreneur.UserId,
-                CompanyName = entrepreneur.CompanyName,
-                LocationId = entrepreneur.LocationId,
-                SpecializationId = entrepreneur.SpecializationId,
-                CreatedAt = entrepreneur.User.CreatedAt,
-                UpdatedAt = entrepreneur.User.UpdatedAt,
+                Id = createdEntrepreneur.Id,
+                UserId = createdEntrepreneur.UserId,
+                CompanyName = createdEntrepreneur.CompanyName,
+                LocationId = createdEntrepreneur.LocationId,
+                SpecializationId = createdEntrepreneur.SpecializationId,
+                CreatedAt = createdEntrepreneur.CreatedAt,
+                UpdatedAt = createdEntrepreneur.UpdatedAt,
             };
         }
 
@@ -166,27 +180,40 @@ namespace Application.Services
                 (requestDto.TaxNumber is not null && string.IsNullOrWhiteSpace(requestDto.TaxNumber)))
                 GlobalExceptionHandler.ThrowInvalidArgument();
 
-            if (!IsValidTaxNumber(requestDto.TaxNumber!))
+            if (requestDto.TaxNumber is not null && !IsValidTaxNumber(requestDto.TaxNumber))
                 GlobalExceptionHandler.ThrowInvalidArgument();
 
             var entrepreneur = await _entrepreneurRepository.GetByIdAsync(id);
             if (entrepreneur is null)
                 GlobalExceptionHandler.ThrowNotFound();
 
-            entrepreneur.CompanyName = requestDto.CompanyName!;
-            entrepreneur.TaxNumber = requestDto.TaxNumber!;
+            if (requestDto.TaxNumber is not null && requestDto.TaxNumber != entrepreneur.TaxNumber)
+            {
+                var existing = await _entrepreneurRepository.GetByTaxNumberAsync(requestDto.TaxNumber);
+                if (existing is not null)
+                    GlobalExceptionHandler.ThrowTaxNumberAlreadyExists();
+
+                entrepreneur.TaxNumber = requestDto.TaxNumber;
+            }
+
+            if (requestDto.CompanyName is not null)
+                entrepreneur.CompanyName = requestDto.CompanyName;
+
+            entrepreneur.UpdatedAt = DateTime.UtcNow;
 
             var updatedEntrepreneur = await _entrepreneurRepository.UpdateAsync(entrepreneur);
+            if (updatedEntrepreneur is null)
+                GlobalExceptionHandler.ThrowInvalidOperation();
 
             return new EntrepreneurResponse
             {
-                Id = entrepreneur.Id,
-                UserId = entrepreneur.UserId,
-                CompanyName = entrepreneur.CompanyName,
-                LocationId = entrepreneur.LocationId,
-                SpecializationId = entrepreneur.SpecializationId,
-                CreatedAt = entrepreneur.User.CreatedAt,
-                UpdatedAt = entrepreneur.User.UpdatedAt,
+                Id = updatedEntrepreneur.Id,
+                UserId = updatedEntrepreneur.UserId,
+                CompanyName = updatedEntrepreneur.CompanyName,
+                LocationId = updatedEntrepreneur.LocationId,
+                SpecializationId = updatedEntrepreneur.SpecializationId,
+                CreatedAt = updatedEntrepreneur.CreatedAt,
+                UpdatedAt = updatedEntrepreneur.UpdatedAt,
             };
         }
 

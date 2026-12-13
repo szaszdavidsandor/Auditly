@@ -42,6 +42,12 @@ namespace Application.Exceptions
             throw new ErrorResponse(HttpStatusCode.Conflict, "The email is already exists.");
         }
 
+        [DoesNotReturn]
+        public static ErrorResponse ThrowTaxNumberAlreadyExists()
+        {
+            throw new ErrorResponse(HttpStatusCode.Conflict, "The tax number is already exists.");
+        }
+
         public static ErrorResponse Handle(Exception? exception)
         {
             return exception is ErrorResponse errorResponse
