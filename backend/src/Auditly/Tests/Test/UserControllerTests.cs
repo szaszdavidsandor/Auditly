@@ -17,6 +17,29 @@ namespace Tests.Test
 
         private int userId = 1;
 
+        private static UserResponse CreateUserResponse(int id = 1, string fullName = "testuser", string email = "testuser@example.com", Role role = Role.Entrepreneur, DateTime? createdAt = null)
+        {
+            return new UserResponse
+            {
+                Id = id,
+                FullName = fullName,
+                Email = email,
+                Role = role,
+                CreatedAt = createdAt ?? DateTime.UtcNow
+            };
+        }
+
+        private static void AssertResponseMatches(UserResponse expected, UserResponse? actual)
+        {
+            Assert.NotNull(actual);
+            Assert.IsType<UserResponse>(actual);
+            Assert.Equal(expected.Id, actual.Id);
+            Assert.Equal(expected.FullName, actual.FullName);
+            Assert.Equal(expected.Email, actual.Email);
+            Assert.Equal(expected.Role, actual.Role);
+            Assert.Equal(expected.CreatedAt, actual.CreatedAt);
+        }
+
         [Fact]
         public async Task GetAllUsers_WhenUsersExist_ReturnsOkWithUserResponses()
         {
@@ -25,8 +48,8 @@ namespace Tests.Test
 
             var users = new List<UserResponse>
             {
-                new UserResponse { Id = 1, FullName = "testuser", Email = "testuser@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow },
-                new UserResponse { Id = 2, FullName = "testuser2", Email = "testuser2@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow }
+                CreateUserResponse(),
+                CreateUserResponse(id: 2, fullName: "testuser2", email: "testuser2@example.com")
             };
 
             userService.GetAllUsersAsync().Returns(users);
@@ -45,11 +68,7 @@ namespace Tests.Test
 
             for (int i = 0; i < users.Count; i++)
             {
-                Assert.Equal(users[i].Id, actualUsers[i].Id);
-                Assert.Equal(users[i].FullName, actualUsers[i].FullName);
-                Assert.Equal(users[i].Email, actualUsers[i].Email);
-                Assert.Equal(users[i].Role, actualUsers[i].Role);
-                Assert.Equal(users[i].CreatedAt, actualUsers[i].CreatedAt);
+                AssertResponseMatches(users[i], actualUsers[i]);
             }
         }
 
@@ -97,7 +116,7 @@ namespace Tests.Test
             // Arrange
             var controller = new UserController(userService);
 
-            var user = new UserResponse { Id = 1, FullName = "testuser", Email = "testuser@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow };
+            var user = CreateUserResponse();
 
             userService.GetUserByIdAsync(userId).Returns(user);
 
@@ -111,11 +130,7 @@ namespace Tests.Test
             Assert.Equal(200, okResult.StatusCode);
 
             var actualUser = Assert.IsType<UserResponse>(okResult.Value);
-            Assert.Equal(user.Id, actualUser.Id);
-            Assert.Equal(user.FullName, actualUser.FullName);
-            Assert.Equal(user.Email, actualUser.Email);
-            Assert.Equal(user.Role, actualUser.Role);
-            Assert.Equal(user.CreatedAt, actualUser.CreatedAt);
+            AssertResponseMatches(user, actualUser);
         }
 
         [Fact]
@@ -149,7 +164,7 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => controller.GetUserById(userId));
 
             // Assert
-            Assert.Equal("service failure", exception.Message);
+            Assert.Same(expected, exception);
             await userService.Received(1).GetUserByIdAsync(userId);
         }
 
@@ -161,7 +176,7 @@ namespace Tests.Test
 
             var requestDto = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "Password123!" };
 
-            var createdUser = new UserResponse { Id = 1, FullName = "testuser", Email = "testuser@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow };
+            var createdUser = CreateUserResponse();
 
             userService.CreateUserAsync(requestDto).Returns(createdUser);
 
@@ -175,12 +190,9 @@ namespace Tests.Test
 
             Assert.Equal(201, createdResult.StatusCode);
 
-            Assert.Same(createdUser, createdUser);
-            Assert.Equal(createdUser.Id, createdUser.Id);
-            Assert.Equal(createdUser.FullName, createdUser.FullName);
-            Assert.Equal(createdUser.Email, createdUser.Email);
-            Assert.Equal(createdUser.Role, createdUser.Role);
-            Assert.Equal(createdUser.CreatedAt, createdUser.CreatedAt);
+            var actualUser = Assert.IsType<UserResponse>(createdResult.Value);
+            Assert.Same(createdUser, actualUser);
+            AssertResponseMatches(createdUser, actualUser);
         }
 
         [Fact]
@@ -210,7 +222,7 @@ namespace Tests.Test
 
             var requestDto = new UpdateUserRequest { FullName = "newname", Email = "new@example.com", Password = "NewPassword123!" };
 
-            var updatedUser = new UserResponse { Id = userId, FullName = "newname", Email = "new@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow };
+            var updatedUser = CreateUserResponse(id: userId, fullName: "newname", email: "new@example.com");
 
             userService.UpdateUserAsync(userId, requestDto).Returns(updatedUser);
 
@@ -227,9 +239,7 @@ namespace Tests.Test
             Assert.Same(updatedUser, actualUser);
             Assert.Equal(requestDto.FullName, actualUser.FullName);
             Assert.Equal(requestDto.Email, actualUser.Email);
-            Assert.Equal(updatedUser.Id, actualUser.Id);
-            Assert.Equal(updatedUser.Role, actualUser.Role);
-            Assert.Equal(updatedUser.CreatedAt, actualUser.CreatedAt);
+            AssertResponseMatches(updatedUser, actualUser);
         }
 
         [Fact]
@@ -240,7 +250,7 @@ namespace Tests.Test
 
             var requestDto = new UpdateUserRequest { FullName = "newname", Email = null, Password = null };
 
-            var updatedUser = new UserResponse { Id = userId, FullName = "newname", Email = "old@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow };
+            var updatedUser = CreateUserResponse(id: userId, fullName: "newname", email: "old@example.com");
 
             userService.UpdateUserAsync(userId, requestDto).Returns(updatedUser);
 
@@ -256,8 +266,7 @@ namespace Tests.Test
             var actualUser = Assert.IsType<UserResponse>(okResult.Value);
             Assert.Equal(requestDto.FullName, actualUser.FullName);
             Assert.Equal("old@example.com", actualUser.Email);
-            Assert.Equal(updatedUser.Role, actualUser.Role);
-            Assert.Equal(updatedUser.CreatedAt, actualUser.CreatedAt);
+            AssertResponseMatches(updatedUser, actualUser);
         }
 
         [Fact]
@@ -268,7 +277,7 @@ namespace Tests.Test
 
             var requestDto = new UpdateUserRequest { FullName = null, Email = "new@example.com", Password = null };
 
-            var updatedUser = new UserResponse { Id = userId, FullName = "oldname", Email = "new@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow };
+            var updatedUser = CreateUserResponse(id: userId, fullName: "oldname", email: "new@example.com");
 
             userService.UpdateUserAsync(userId, requestDto).Returns(updatedUser);
 
@@ -284,8 +293,7 @@ namespace Tests.Test
             var actualUser = Assert.IsType<UserResponse>(okResult.Value);
             Assert.Equal("oldname", actualUser.FullName);
             Assert.Equal(requestDto.Email, actualUser.Email);
-            Assert.Equal(updatedUser.Role, actualUser.Role);
-            Assert.Equal(updatedUser.CreatedAt, actualUser.CreatedAt);
+            AssertResponseMatches(updatedUser, actualUser);
         }
 
         [Fact]
@@ -296,7 +304,7 @@ namespace Tests.Test
 
             var requestDto = new UpdateUserRequest { FullName = null, Email = null, Password = "NewPassword123!" };
 
-            var updatedUser = new UserResponse { Id = userId, FullName = "oldname", Email = "old@example.com", Role = Role.Entrepreneur, CreatedAt = DateTime.UtcNow };
+            var updatedUser = CreateUserResponse(id: userId, fullName: "oldname", email: "old@example.com");
 
             userService.UpdateUserAsync(userId, requestDto).Returns(updatedUser);
 
@@ -312,8 +320,7 @@ namespace Tests.Test
             var actualUser = Assert.IsType<UserResponse>(okResult.Value);
             Assert.Equal("oldname", actualUser.FullName);
             Assert.Equal("old@example.com", actualUser.Email);
-            Assert.Equal(updatedUser.Role, actualUser.Role);
-            Assert.Equal(updatedUser.CreatedAt, actualUser.CreatedAt);
+            AssertResponseMatches(updatedUser, actualUser);
         }
 
         [Fact]
