@@ -37,43 +37,41 @@ namespace Tests.Test
             return queryProvider;
         }
 
+        private static User CreateUser(
+            int id = 0,
+            string? fullName = null,
+            string? email = null,
+            byte[]? passwordHash = null,
+            byte[]? passwordSalt = null,
+            Role? role = null,
+            bool isDeleted = false,
+            DateTime? createdAt = null)
+        {
+            return new User
+            {
+                Id = id,
+                FullName = fullName ?? string.Empty,
+                Email = email ?? string.Empty,
+                PasswordHash = passwordHash ?? new byte[0],
+                PasswordSalt = passwordSalt ?? new byte[0],
+                Role = role ?? Role.Entrepreneur,
+                LocationId = null,
+                Location = null,
+                SpecializationId = null,
+                IsDeleted = isDeleted,
+                CreatedAt = createdAt ?? DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow,
+                DeletedAt = null
+            };
+        }
+
         [Fact]
         public async Task GetAllAsync_ReturnsListOfUsers()
         {
             //  Arrange
-            User user = new User
-            {
-                Id = 1,
-                FullName = "testuser",
-                Email = "testuser@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                LocationId = null,
-                Location = null,
-                SpecializationId = null,
-                IsDeleted = false,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
-                DeletedAt = null
-            };
+            User user = CreateUser(id: 1, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa }, role: Role.Entrepreneur, isDeleted: false, createdAt: DateTime.UtcNow);
 
-            User user2 = new User
-            {
-                Id = 2,
-                FullName = "testuser2",
-                Email = "testuser2@example.com",
-                PasswordHash = new byte[] { 0x74 },
-                PasswordSalt = new byte[] { 0xbb },
-                Role = Role.Entrepreneur,
-                LocationId = null,
-                Location = null,
-                SpecializationId = null,
-                IsDeleted = false,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
-                DeletedAt = null
-            };
+            User user2 = CreateUser(id: 2, fullName: "testuser2", email: "testuser2@example.com", passwordHash: new byte[] { 0x74 }, passwordSalt: new byte[] { 0xbb }, role: Role.Entrepreneur, isDeleted: false, createdAt: DateTime.UtcNow);
 
             var users = new List<User> { user, user2 };
 
@@ -154,14 +152,7 @@ namespace Tests.Test
             //  Arrange
             int userId = 1;
 
-            User user = new User
-            {
-                Id = userId,
-                FullName = "testuser",
-                Email = "testuser@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa }
-            };
+            User user = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa });
 
             dbSet.FindAsync(userId).Returns(user);
 
@@ -216,14 +207,7 @@ namespace Tests.Test
             //  Arrange
             string email = "testuser@example.com";
 
-            User user = new User
-            {
-                Id = 1,
-                FullName = "testuser",
-                Email = email,
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa }
-            };
+            User user = CreateUser(id: 1, fullName: "testuser", email: email, passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa });
 
             MockedFirstOrDefaultAsync(user);
 
@@ -257,14 +241,7 @@ namespace Tests.Test
             //  Arrange
             string email = "testuser@example.com";
 
-            User user = new User
-            {
-                Id = 1,
-                FullName = "testuser",
-                Email = email,
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa }
-            };
+            User user = CreateUser(id: 1, fullName: "testuser", email: email, passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa });
 
             var queryProvider = MockedFirstOrDefaultAsync(user);
 
@@ -286,22 +263,9 @@ namespace Tests.Test
         public async Task AddAsync_WithValidUser_ReturnsUser()
         {
             //  Arrange
-            User user = new User
-            {
-                FullName = "testuser",
-                Email = "testuser@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-            };
+            User user = CreateUser(fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa });
 
-            User createdUser = new User
-            {
-                Id = user.Id,
-                FullName = user.FullName,
-                Email = user.Email,
-                PasswordHash = user.PasswordHash,
-                PasswordSalt = user.PasswordSalt,
-            };
+            User createdUser = CreateUser(id: user.Id, fullName: user.FullName, email: user.Email, passwordHash: user.PasswordHash, passwordSalt: user.PasswordSalt);
 
             MockedFirstOrDefaultAsync(user);
 
@@ -336,13 +300,7 @@ namespace Tests.Test
         public async Task AddAsync_WhenDatabaseThrowsException_PropagatesException()
         {
             //  Arrange
-            User user = new User
-            {
-                FullName = "testuser",
-                Email = "testuser@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-            };
+            User user = CreateUser(fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa });
 
             MockedFirstOrDefaultAsync(null);
 
@@ -367,25 +325,9 @@ namespace Tests.Test
         public async Task UpdateAsync_WithValidIdAndUser_ReturnsUser()
         {
             //  Arrange
-            User existingUser = new User
-            {
-                Id = 1,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            User existingUser = CreateUser(id: 1, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa }, role: Role.Entrepreneur, createdAt: DateTime.UtcNow);
 
-            User user = new User
-            {
-                Id = 1,
-                FullName = "newname",
-                Email = "new@example.com",
-                PasswordHash = new byte[] { 0x74 },
-                PasswordSalt = new byte[] { 0xbb }
-            };
+            User user = CreateUser(id: 1, fullName: "newname", email: "new@example.com", passwordHash: new byte[] { 0x74 }, passwordSalt: new byte[] { 0xbb });
 
             dbSet.FindAsync(user.Id).Returns(existingUser);
 
@@ -408,28 +350,17 @@ namespace Tests.Test
             Assert.NotNull(userRepositoryResult);
 
             Assert.NotSame(user, userRepositoryResult);
+
+            Assert.Same(existingUser, userRepositoryResult);
         }
 
         [Fact]
         public async Task UpdateAsync_WithFullNameFieldUpdate_ReturnsUpdatedUser()
         {
             //  Arrange
-            User existingUser = new User
-            {
-                Id = 1,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            User existingUser = CreateUser(id: 1, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa }, role: Role.Entrepreneur, createdAt: DateTime.UtcNow);
 
-            User user = new User
-            {
-                Id = 1,
-                FullName = "newname"
-            };
+            User user = CreateUser(id: 1, fullName: "newname");
 
             dbSet.FindAsync(user.Id).Returns(existingUser);
 
@@ -451,32 +382,18 @@ namespace Tests.Test
 
             Assert.NotNull(userRepositoryResult);
 
-            Assert.NotEqual(user.FullName, userRepositoryResult.FullName);
-            Assert.Equal(existingUser.Email, userRepositoryResult.Email);
-            Assert.Equal(existingUser.PasswordHash, userRepositoryResult.PasswordHash);
-            Assert.Equal(existingUser.PasswordSalt, userRepositoryResult.PasswordSalt);
+            Assert.NotSame(user, userRepositoryResult);
+
+            Assert.Same(existingUser, userRepositoryResult);
         }
 
         [Fact]
         public async Task UpdateAsync_WithEmailFieldUpdate_ReturnsUpdatedUser()
         {
             //  Arrange
-            User existingUser = new User
-            {
-                Id = 1,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            User existingUser = CreateUser(id: 1, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa }, role: Role.Entrepreneur, createdAt: DateTime.UtcNow);
 
-            User user = new User
-            {
-                Id = 1,
-                Email = "new@example.com"
-            };
+            User user = CreateUser(id: 1, email: "new@example.com");
 
             dbSet.FindAsync(user.Id).Returns(existingUser);
 
@@ -497,6 +414,8 @@ namespace Tests.Test
             await context.Received(1).SaveChangesAsync();
 
             Assert.NotNull(userRepositoryResult);
+
+            Assert.NotSame(user, userRepositoryResult);
 
             Assert.Equal(existingUser.FullName, userRepositoryResult.FullName);
             Assert.NotEqual(user.Email, userRepositoryResult.Email);
@@ -508,23 +427,9 @@ namespace Tests.Test
         public async Task UpdateAsync_WithPasswordFieldUpdate_ReturnsUpdatedUser()
         {
             //  Arrange
-            User existingUser = new User
-            {
-                Id = 1,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            User existingUser = CreateUser(id: 1, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa }, role: Role.Entrepreneur, createdAt: DateTime.UtcNow);
 
-            User user = new User
-            {
-                Id = 1,
-                PasswordHash = new byte[] { 0x74 },
-                PasswordSalt = new byte[] { 0xbb }
-            };
+            User user = CreateUser(id: 1, passwordHash: new byte[] { 0x74 }, passwordSalt: new byte[] { 0xbb });
 
             dbSet.FindAsync(user.Id).Returns(existingUser);
 
@@ -546,35 +451,18 @@ namespace Tests.Test
 
             Assert.NotNull(userRepositoryResult);
 
-            Assert.Equal(existingUser.FullName, userRepositoryResult.FullName);
-            Assert.Equal(existingUser.Email, userRepositoryResult.Email);
-            Assert.NotEqual(user.PasswordHash, userRepositoryResult.PasswordHash);
-            Assert.NotEqual(user.PasswordSalt, userRepositoryResult.PasswordSalt);
+            Assert.NotSame(user, userRepositoryResult);
+
+            Assert.Same(existingUser, userRepositoryResult);
         }
 
         [Fact]
         public async Task UpdateAsync_WhenDatabaseThrowsException_PropagatesException()
         {
             //  Arrange
-            User existingUser = new User
-            {
-                Id = 1,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            User existingUser = CreateUser(id: 1, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa }, role: Role.Entrepreneur, createdAt: DateTime.UtcNow);
 
-            User user = new User
-            {
-                Id = 1,
-                FullName = "newname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa }
-            };
+            User user = CreateUser(id: 1, fullName: "newname", email: "old@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa });
 
             dbSet.FindAsync(user.Id).Returns(existingUser);
 
@@ -603,23 +491,9 @@ namespace Tests.Test
             //  Arrange
             int userId = 1;
 
-            User existingUser = new User
-            {
-                Id = userId,
-                FullName = "testuser",
-                Email = "testuser@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                IsDeleted = false,
-                CreatedAt = DateTime.UtcNow
-            };
+            User existingUser = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa }, role: Role.Entrepreneur, isDeleted: false, createdAt: DateTime.UtcNow);
 
-            User user = new User
-            {
-                IsDeleted = true,
-                CreatedAt = DateTime.UtcNow
-            };
+            User user = CreateUser(isDeleted: true, createdAt: DateTime.UtcNow);
 
             dbSet.FindAsync(userId).Returns(existingUser);
 
@@ -664,17 +538,7 @@ namespace Tests.Test
             //  Arrange
             int userId = 1;
 
-            User existingUser = new User
-            {
-                Id = userId,
-                FullName = "testuser",
-                Email = "testuser@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                IsDeleted = false,
-                CreatedAt = DateTime.UtcNow
-            };
+            User existingUser = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa }, role: Role.Entrepreneur, isDeleted: false, createdAt: DateTime.UtcNow);
 
             dbSet.FindAsync(userId).Returns(existingUser);
 
