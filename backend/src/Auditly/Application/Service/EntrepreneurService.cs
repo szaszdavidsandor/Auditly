@@ -226,7 +226,12 @@ namespace Application.Services
             if (entrepreneur is null)
                 GlobalExceptionHandler.ThrowNotFound();
 
-            return await _entrepreneurRepository.SoftDeleteAsync(id);
+            if (entrepreneur.IsDeleted)
+                GlobalExceptionHandler.ThrowRecordAlreadyDeleted();
+
+            await _entrepreneurRepository.SoftDeleteAsync(id);
+
+            return true;
         }
     }
 }

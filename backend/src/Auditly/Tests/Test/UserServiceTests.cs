@@ -802,26 +802,29 @@ namespace Tests.Test
         }
 
         [Fact]
-        public async Task SoftDeleteUserAsync_WhenSoftDeleteAsyncReturnsFalse_ReturnsFalse()
+        public async Task SoftDeleteUserAsync_WhenUserIsAlreadyDeleted_ThrowsRecordAlreadyDeleted()
         {
             // Arrange
             var userService = new UserService(userRepository, passwordHasher);
 
             int userId = 1;
             var existingUser = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
+            existingUser.IsDeleted = true;
 
             userRepository.GetByIdAsync(userId).Returns(existingUser);
-            userRepository.SoftDeleteAsync(userId).Returns(false);
 
             // Act
-            var result = await userService.SoftDeleteUserAsync(userId);
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.SoftDeleteUserAsync(userId));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowRecordAlreadyDeleted());
 
             // Assert
             await userRepository.Received(1).GetByIdAsync(userId);
 
-            await userRepository.Received(1).SoftDeleteAsync(userId);
+            await userRepository.DidNotReceive().SoftDeleteAsync(Arg.Any<int>());
 
-            Assert.False(result);
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
         }
 
         [Fact]

@@ -48,6 +48,12 @@ namespace Application.Exceptions
             throw new ErrorResponse(HttpStatusCode.Conflict, "The tax number is already exists.");
         }
 
+        [DoesNotReturn]
+        public static ErrorResponse ThrowRecordAlreadyDeleted()
+        {
+            throw new ErrorResponse(HttpStatusCode.Conflict, "The record is already deleted.");
+        }
+
         public static ErrorResponse Handle(Exception? exception)
         {
             return exception is ErrorResponse errorResponse

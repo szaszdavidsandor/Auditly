@@ -727,25 +727,30 @@ namespace Tests.Test
         }
 
         [Fact]
-        public async Task SoftDeleteEntrepreneurAsync_WhenSoftDeleteAsyncReturnsFalse_ReturnsFalse()
+        public async Task SoftDeleteEntrepreneurAsync_WhenEntrepreneurIsAlreadyDeleted_ThrowsRecordAlreadyDeleted()
         {
             // Arrange
             var entrepreneurService = new EntrepreneurService(entrepreneurRepository, userRepository);
 
             int id = 1;
 
-            entrepreneurRepository.GetByIdAsync(id).Returns(CreateEntrepreneur(id));
-            entrepreneurRepository.SoftDeleteAsync(id).Returns(false);
+            var entrepreneur = CreateEntrepreneur(id);
+            entrepreneur.IsDeleted = true;
+
+            entrepreneurRepository.GetByIdAsync(id).Returns(entrepreneur);
 
             // Act
-            var result = await entrepreneurService.SoftDeleteEntrepreneurAsync(id);
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => entrepreneurService.SoftDeleteEntrepreneurAsync(id));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowRecordAlreadyDeleted());
 
             // Assert
             await entrepreneurRepository.Received(1).GetByIdAsync(id);
 
-            await entrepreneurRepository.Received(1).SoftDeleteAsync(id);
+            await entrepreneurRepository.DidNotReceive().SoftDeleteAsync(Arg.Any<int>());
 
-            Assert.False(result);
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
         }
 
         [Fact]

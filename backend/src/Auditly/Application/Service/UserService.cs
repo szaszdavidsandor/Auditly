@@ -178,7 +178,12 @@ namespace Application.Services
             if (user is null)
                 GlobalExceptionHandler.ThrowNotFound();
 
-            return await _userRepository.SoftDeleteAsync(id);
+            if (user.IsDeleted)
+                GlobalExceptionHandler.ThrowRecordAlreadyDeleted();
+
+            await _userRepository.SoftDeleteAsync(id);
+
+            return true;
         }
     }
 }
