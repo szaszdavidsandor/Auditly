@@ -50,6 +50,19 @@ namespace Tests.Test
             };
         }
 
+        private static void AssertResponseMatches(Entrepreneur expected, Entrepreneur? actual)
+        {
+            Assert.NotNull(actual);
+            Assert.IsType<Entrepreneur>(actual);
+            Assert.Equal(expected.Id, actual.Id);
+            Assert.Equal(expected.UserId, actual.UserId);
+            Assert.Equal(expected.CompanyName, actual.CompanyName);
+            Assert.Equal(expected.TaxNumber, actual.TaxNumber);
+            Assert.Equal(expected.LocationId, actual.LocationId);
+            Assert.Equal(expected.SpecializationId, actual.SpecializationId);
+            Assert.Equal(expected.CreatedAt, actual.CreatedAt);
+        }
+
         [Fact]
         public async Task GetAllAsync_ReturnsListOfEntrepreneurs()
         {
@@ -82,15 +95,7 @@ namespace Tests.Test
             Assert.Equal(entrepreneurs.Count, actualEntrepreneurs.Count);
 
             for (int i = 0; i < entrepreneurs.Count; i++)
-            {
-                Assert.Equal(entrepreneurs[i].Id, actualEntrepreneurs[i].Id);
-                Assert.Equal(entrepreneurs[i].UserId, actualEntrepreneurs[i].UserId);
-                Assert.Equal(entrepreneurs[i].CompanyName, actualEntrepreneurs[i].CompanyName);
-                Assert.Equal(entrepreneurs[i].TaxNumber, actualEntrepreneurs[i].TaxNumber);
-                Assert.Equal(entrepreneurs[i].LocationId, actualEntrepreneurs[i].LocationId);
-                Assert.Equal(entrepreneurs[i].SpecializationId, actualEntrepreneurs[i].SpecializationId);
-                Assert.Equal(entrepreneurs[i].CreatedAt, actualEntrepreneurs[i].CreatedAt);
-            }
+                AssertResponseMatches(entrepreneurs[i], actualEntrepreneurs[i]);
         }
 
         [Fact]
@@ -149,15 +154,7 @@ namespace Tests.Test
             //  Assert
             await dbSet.Received(1).FindAsync(entrepreneurId);
 
-            Assert.NotNull(result);
-
-            Assert.IsType<Entrepreneur>(result);
-
-            Assert.Equal(entrepreneur.Id, result.Id);
-            Assert.Equal(entrepreneur.UserId, result.UserId);
-            Assert.Equal(entrepreneur.CompanyName, result.CompanyName);
-            Assert.Equal(entrepreneur.TaxNumber, result.TaxNumber);
-            Assert.Equal(entrepreneur.CreatedAt, result.CreatedAt);
+            AssertResponseMatches(entrepreneur, result);
         }
 
         [Fact]
@@ -220,17 +217,10 @@ namespace Tests.Test
             var result = await entrepreneurRepository.GetByTaxNumberAsync(taxNumber);
 
             //  Assert
-            Assert.NotNull(result);
-
-            Assert.IsType<Entrepreneur>(result);
+            AssertResponseMatches(entrepreneur, result);
 
             Assert.False(string.IsNullOrWhiteSpace(result.TaxNumber));
-
-            Assert.Equal(entrepreneur.Id, result.Id);
-            Assert.Equal(entrepreneur.UserId, result.UserId);
-            Assert.Equal(entrepreneur.CompanyName, result.CompanyName);
             Assert.Equal(taxNumber, result.TaxNumber);
-            Assert.Equal(entrepreneur.CreatedAt, result.CreatedAt);
         }
 
         [Fact]

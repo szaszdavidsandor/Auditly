@@ -5,6 +5,7 @@ using Application.Services;
 using Domain.Enum;
 using Domain.Interface;
 using Domain.Model;
+using Infrastructure.Repository;
 using Infrastructure.Security;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -17,51 +18,59 @@ namespace Tests.Test
             private IUserRepository userRepository = Substitute.For<IUserRepository>();
             private IPasswordHasher passwordHasher = Substitute.For<IPasswordHasher>();
 
+        private static User CreateUser(
+            int id = 1,
+            string fullName = "testuser",
+            string email = "testuser@example.com",
+            byte[]? passwordHash = null,
+            byte[]? passwordSalt = null,
+            Role role = Role.Entrepreneur,
+            DateTime? createdAt = null)
+        {
+            return new User
+            {
+                Id = id,
+                FullName = fullName,
+                Email = email,
+                PasswordHash = passwordHash ?? new byte[] { 0x01 },
+                PasswordSalt = passwordSalt ?? new byte[] { 0x02 },
+                Role = role,
+                LocationId = null,
+                Location = null,
+                SpecializationId = null,
+                IsDeleted = false,
+                CreatedAt = createdAt ?? DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow,
+                DeletedAt = null
+            };
+        }
+
+        private static void AssertResponseMatches(User expected, UserResponse? actual)
+        {
+            Assert.NotNull(actual);
+            Assert.IsType<UserResponse>(actual);
+            Assert.Equal(expected.Id, actual.Id);
+            Assert.Equal(expected.FullName, actual.FullName);
+            Assert.Equal(expected.Email, actual.Email);
+            Assert.Equal(expected.Role, actual.Role);
+            Assert.Equal(expected.CreatedAt, actual.CreatedAt);
+        }
+
         [Fact]
         public async Task GetAllUsersAsync_ReturnsListOfUserResponse()
         {
             //  Arrange
             var userService = new UserService(userRepository, passwordHasher);
 
-            User user = new User
+            var Users = new List<User>
             {
-                Id = 1,
-                FullName = "testuser",
-                Email = "testuser@example.com",
-                PasswordHash = new byte[] { 0x2d },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                LocationId = null,
-                Location = null,
-                SpecializationId = null,
-                IsDeleted = false,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
-                DeletedAt = null
+                CreateUser(1, "testuser", "testuser@example.com", new byte[] { 0x2d }, new byte[] { 0xaa }),
+                CreateUser(2, "testuser2", "testuser2@example.com", new byte[] { 0x74 }, new byte[] { 0xbb })
             };
-
-            User user2 = new User
-            {
-                Id = 2,
-                FullName = "testuser2",
-                Email = "testuser2@example.com",
-                PasswordHash = new byte[] { 0x74 },
-                PasswordSalt = new byte[] { 0xbb },
-                Role = Role.Entrepreneur,
-                LocationId = null,
-                Location = null,
-                SpecializationId = null,
-                IsDeleted = false,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
-                DeletedAt = null
-            };
-
-            //  Act
-            var Users = new List<User> { user, user2 };
 
             userRepository.GetAllAsync().Returns(Users);
 
+            //  Act
             var userServiceResult = await userService.GetAllUsersAsync();
 
             var actualUsers = userServiceResult.ToList();
@@ -70,17 +79,10 @@ namespace Tests.Test
             await userRepository.Received(1).GetAllAsync();
 
             Assert.IsAssignableFrom<IEnumerable<UserResponse>>(userServiceResult);
-
             Assert.Equal(Users.Count, actualUsers.Count);
 
             for (int i = 0; i < Users.Count; i++)
-            {
-                Assert.Equal(Users[i].Id, actualUsers[i].Id);
-                Assert.Equal(Users[i].FullName, actualUsers[i].FullName);
-                Assert.Equal(Users[i].Email, actualUsers[i].Email);
-                Assert.Equal(Users[i].Role, actualUsers[i].Role);
-                Assert.Equal(Users[i].CreatedAt, actualUsers[i].CreatedAt);
-            }
+                AssertResponseMatches(Users[i], actualUsers[i]);
         }
 
         [Fact]
@@ -103,45 +105,62 @@ namespace Tests.Test
         }
 
         [Fact]
+        public async Task GetAllUsersAsync_WhenRepositoryThrowsException_PropagatesException()
+        {
+            // Arrange
+            var userService = new UserService(userRepository, passwordHasher);
+
+            userRepository.GetAllAsync().Throws(new Exception("Database error"));
+
+            // Act
+            var exception = await Assert.ThrowsAsync<Exception>(() => userService.GetAllUsersAsync());
+
+            // Assert
+            await userRepository.Received(1).GetAllAsync();
+
+            Assert.Equal("Database error", exception.Message);
+        }
+
+        [Fact]
         public async Task GetUserByIdAsync_WithValidId_ReturnsUserResponse()
         {
             //  Arrange
             var userService = new UserService(userRepository, passwordHasher);
 
-            User user = new User
-            {
-                Id = 1,
-                FullName = "testuser",
-                Email = "testuser@example.com",
-                PasswordHash = new byte[] { 0x2d},
-                PasswordSalt = new byte[] { 0xaa},
-                Role = Role.Entrepreneur,
-                LocationId = null,
-                Location = null,
-                SpecializationId = null,
-                IsDeleted = false,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
-                DeletedAt = null
-            };
+            User user = CreateUser();
 
             int userId = 1;
 
             //  Act
-            userRepository.GetByIdAsync(1).Returns(user);
+            userRepository.GetByIdAsync(userId).Returns(user);
 
             var userServiceResult = await userService.GetUserByIdAsync(userId);
 
             //  Assert
-            Assert.NotNull(userServiceResult);
+            await userRepository.Received(1).GetByIdAsync(1);
 
-            Assert.IsType<UserResponse>(userServiceResult);
+            AssertResponseMatches(user, userServiceResult);
+        }
 
-            Assert.Equal(user.Id, userServiceResult.Id);
-            Assert.Equal(user.FullName, userServiceResult.FullName);
-            Assert.Equal(user.Email, userServiceResult.Email);
-            Assert.Equal(user.Role, userServiceResult.Role);
-            Assert.Equal(user.CreatedAt, userServiceResult.CreatedAt);
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        [InlineData(int.MinValue)]
+        public async Task GetUserByIdAsync_WithIdLessThanOrEqualToZero_ThrowsInvalidArgument(int id)
+        {
+            // Arrange
+            var userService = new UserService(userRepository, passwordHasher);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.GetUserByIdAsync(id));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
+
+            // Assert
+            await userRepository.DidNotReceive().GetByIdAsync(Arg.Any<int>());
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
         }
 
         [Fact]
@@ -167,6 +186,23 @@ namespace Tests.Test
         }
 
         [Fact]
+        public async Task GetUserByIdAsync_WhenRepositoryThrowsException_PropagatesException()
+        {
+            // Arrange
+            var userService = new UserService(userRepository, passwordHasher);
+
+            userRepository.GetByIdAsync(1).Throws(new Exception("Database error"));
+
+            // Act
+            var exception = await Assert.ThrowsAsync<Exception>(() => userService.GetUserByIdAsync(1));
+
+            // Assert
+            await userRepository.Received(1).GetByIdAsync(1);
+
+            Assert.Equal("Database error", exception.Message);
+        }
+
+        [Fact]
         public async Task CreateUserAsync_WithValidCreateUserRequest_ReturnsUserResponse()
         {
             //  Arrange
@@ -183,16 +219,7 @@ namespace Tests.Test
             var expectedSalt = new byte[] { 0xaa};
 
 
-            var createdUser = new User
-            {
-                Id = 1,
-                FullName = requestDto.FullName,
-                Email = requestDto.Email,
-                PasswordHash = expectedHash,
-                PasswordSalt = expectedSalt,
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var createdUser = CreateUser(id: 1, fullName: requestDto.FullName, email: requestDto.Email, passwordHash: expectedHash, passwordSalt: expectedSalt);
 
             //  Act
             passwordHasher.Hash(requestDto.Password).Returns((expectedHash, expectedSalt));
@@ -208,15 +235,7 @@ namespace Tests.Test
 
             await userRepository.Received(1).AddAsync(Arg.Any<User>());
 
-            Assert.NotNull(result);
-
-            Assert.IsType<UserResponse>(result);
-
-            Assert.Equal(createdUser.Id, result.Id);
-            Assert.Equal(createdUser.FullName, result.FullName);
-            Assert.Equal(createdUser.Email, result.Email);
-            Assert.Equal(createdUser.Role, result.Role);
-            Assert.Equal(createdUser.CreatedAt, result.CreatedAt);
+            AssertResponseMatches(createdUser, result);
         }
 
         public static TheoryData<CreateUserRequest> InvalidCreateUserRequests = new TheoryData<CreateUserRequest>
@@ -268,16 +287,7 @@ namespace Tests.Test
                 Password = "Password123!"
             };
 
-            var existingUser = new User
-            {
-                Id = 1,
-                FullName = "otheruser",
-                Email = requestDto.Email,
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: 1, fullName: "otheruser", email: requestDto.Email, passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
             userRepository.GetByEmailAsync(requestDto.Email).Returns(existingUser);
 
@@ -310,27 +320,9 @@ namespace Tests.Test
                 Password = "Password123!"
             };
 
-            var existingUser = new User
-            {
-                Id = 1,
-                FullName = requestDto.FullName,
-                Email = "exists@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: 1, fullName: requestDto.FullName, email: "exists@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
-            var createdUser = new User
-            {
-                Id = 2,
-                FullName = requestDto.FullName,
-                Email = requestDto.Email,
-                PasswordHash = new byte[] { 0x03 },
-                PasswordSalt = new byte[] { 0x04 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var createdUser = CreateUser(id: 2, fullName: requestDto.FullName, email: requestDto.Email, passwordHash: new byte[] { 0x03 }, passwordSalt: new byte[] { 0x04 });
 
             passwordHasher.Hash(requestDto.Password).Returns((createdUser.PasswordHash, createdUser.PasswordSalt));
 
@@ -348,15 +340,7 @@ namespace Tests.Test
 
             await userRepository.Received(1).AddAsync(Arg.Any<User>());
 
-            Assert.NotNull(result);
-
-            Assert.IsType<UserResponse>(result);
-
-            Assert.Equal(createdUser.Id, result.Id);
-            Assert.Equal(createdUser.FullName, result.FullName);
-            Assert.Equal(createdUser.Email, result.Email);
-            Assert.Equal(createdUser.Role, result.Role);
-            Assert.Equal(createdUser.CreatedAt, result.CreatedAt);
+            AssertResponseMatches(createdUser, result);
         }
 
         [Fact]
@@ -372,16 +356,7 @@ namespace Tests.Test
                 Password = "Password123!"
             };
 
-            var existingUser = new User
-            {
-                Id = 1,
-                FullName = "otheruser",
-                Email = "other@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0xaa },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: 1, fullName: "otheruser", email: "other@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0xaa });
 
             var newHash = new byte[] { 0x02 };
             var newSalt = new byte[] { 0xcc };
@@ -390,14 +365,7 @@ namespace Tests.Test
 
             userRepository.GetByEmailAsync(requestDto.Email).Returns((User?)null);
 
-            var createdUser = new User
-            {
-                Id = 2,
-                FullName = requestDto.FullName,
-                Email = requestDto.Email,
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var createdUser = CreateUser(id: 2, fullName: requestDto.FullName, email: requestDto.Email);
 
             userRepository.AddAsync(Arg.Any<User>()).Returns(createdUser);
 
@@ -412,17 +380,9 @@ namespace Tests.Test
             await userRepository.Received(1).AddAsync(Arg.Is<User>(u =>
                 u.PasswordHash == newHash && u.PasswordSalt == newSalt));
 
-            Assert.NotNull(result);
-
-            Assert.IsType<UserResponse>(result);
-
-            Assert.Equal(createdUser.Id, result.Id);
-            Assert.Equal(createdUser.FullName, result.FullName);
-            Assert.Equal(createdUser.Email, result.Email);
+            AssertResponseMatches(createdUser, result);
             Assert.NotEqual(existingUser.PasswordHash, newHash);
             Assert.NotEqual(existingUser.PasswordSalt, newSalt);
-            Assert.Equal(createdUser.Role, result.Role);
-            Assert.Equal(createdUser.CreatedAt, result.CreatedAt);
         }
 
         [Fact]
@@ -494,27 +454,9 @@ namespace Tests.Test
             var userService = new UserService(userRepository, passwordHasher);
 
             int userId = 1;
-            var previousUser = new User
-            {
-                Id = userId,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var previousUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
-            var existingUser = new User
-            {
-                Id = userId,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
             var requestDto = new UpdateUserRequest
             {
@@ -523,16 +465,7 @@ namespace Tests.Test
                 Password = "NewPassword123!"
             };
 
-            var expectedUser = new User
-            {
-                Id = userId,
-                FullName = requestDto.FullName,
-                Email = requestDto.Email,
-                PasswordHash = new byte[] { 0x03 },
-                PasswordSalt = new byte[] { 0x04 },
-                Role = existingUser.Role,
-                CreatedAt = existingUser.CreatedAt
-            };
+            var expectedUser = CreateUser(id: userId, fullName: requestDto.FullName, email: requestDto.Email, passwordHash: new byte[] { 0x03 }, passwordSalt: new byte[] { 0x04 }, role: existingUser.Role, createdAt: existingUser.CreatedAt);
 
             // Act
             userRepository.GetByIdAsync(userId).Returns(existingUser);
@@ -550,14 +483,9 @@ namespace Tests.Test
 
             await userRepository.Received(1).UpdateAsync(Arg.Any<User>());
 
-            Assert.IsType<UserResponse>(result);
-
-            Assert.Equal(requestDto.FullName, result.FullName);
-            Assert.Equal(requestDto.Email, result.Email);
+            AssertResponseMatches(expectedUser, result);
             Assert.NotEqual(previousUser.FullName, result.FullName);
             Assert.NotEqual(previousUser.Email, result.Email);
-            Assert.Equal(previousUser.Role, result.Role);
-            Assert.Equal(existingUser.CreatedAt, result.CreatedAt);
         }
 
         [Fact]
@@ -599,27 +527,9 @@ namespace Tests.Test
             var userService = new UserService(userRepository, passwordHasher);
 
             int userId = 1;
-            var previousUser = new User
-            {
-                Id = userId,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var previousUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
-            var existingUser = new User
-            {
-                Id = userId,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
             var requestDto = new UpdateUserRequest
             {
@@ -651,27 +561,9 @@ namespace Tests.Test
             var userService = new UserService(userRepository, passwordHasher);
 
             int userId = 1;
-            var previousUser = new User
-            {
-                Id = userId,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var previousUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
-            var existingUser = new User
-            {
-                Id = userId,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
             var requestDto = new UpdateUserRequest
             {
@@ -680,16 +572,7 @@ namespace Tests.Test
                 Password = null
             };
 
-            var expectedUser = new User
-            {
-                Id = userId,
-                FullName = requestDto.FullName,
-                Email = existingUser.Email,
-                PasswordHash = existingUser.PasswordHash,
-                PasswordSalt = existingUser.PasswordSalt,
-                Role = existingUser.Role,
-                CreatedAt = existingUser.CreatedAt
-            };
+            var expectedUser = CreateUser(id: userId, fullName: requestDto.FullName, email: existingUser.Email, passwordHash: existingUser.PasswordHash, passwordSalt: existingUser.PasswordSalt, role: existingUser.Role, createdAt: existingUser.CreatedAt);
 
             // Act
             userRepository.GetByIdAsync(userId).Returns(existingUser);
@@ -704,13 +587,8 @@ namespace Tests.Test
 
             await userRepository.Received(1).UpdateAsync(Arg.Any<User>());
 
-            Assert.NotNull(result);
-            Assert.IsType<UserResponse>(result);
-            Assert.Equal(requestDto.FullName, result.FullName);
+            AssertResponseMatches(expectedUser, result);
             Assert.NotEqual(previousUser.FullName, result.FullName);
-            Assert.Equal(previousUser.Email, result.Email);
-            Assert.Equal(previousUser.Role, result.Role);
-            Assert.Equal(existingUser.CreatedAt, result.CreatedAt);
         }
 
         [Fact]
@@ -720,27 +598,9 @@ namespace Tests.Test
             var userService = new UserService(userRepository, passwordHasher);
 
             int userId = 1;
-            var previousUser = new User
-            {
-                Id = userId,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var previousUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
-            var existingUser = new User
-            {
-                Id = userId,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
             var requestDto = new UpdateUserRequest
             {
@@ -749,16 +609,7 @@ namespace Tests.Test
                 Password = null
             };
 
-            var expectedUser = new User
-            {
-                Id = userId,
-                FullName = existingUser.FullName,
-                Email = requestDto.Email,
-                PasswordHash = existingUser.PasswordHash,
-                PasswordSalt = existingUser.PasswordSalt,
-                Role = existingUser.Role,
-                CreatedAt = existingUser.CreatedAt
-            };
+            var expectedUser = CreateUser(id: userId, fullName: existingUser.FullName, email: requestDto.Email, passwordHash: existingUser.PasswordHash, passwordSalt: existingUser.PasswordSalt, role: existingUser.Role, createdAt: existingUser.CreatedAt);
 
             // Act
             userRepository.GetByIdAsync(userId).Returns(existingUser);
@@ -773,13 +624,8 @@ namespace Tests.Test
 
             await userRepository.Received(1).UpdateAsync(Arg.Any<User>());
 
-            Assert.NotNull(result);
-            Assert.IsType<UserResponse>(result);
-            Assert.Equal(previousUser.FullName, result.FullName);
-            Assert.Equal(requestDto.Email, result.Email);
+            AssertResponseMatches(expectedUser, result);
             Assert.NotEqual(previousUser.Email, result.Email);
-            Assert.Equal(previousUser.Role, result.Role);
-            Assert.Equal(existingUser.CreatedAt, result.CreatedAt);
         }
 
         [Fact]
@@ -789,27 +635,9 @@ namespace Tests.Test
             var userService = new UserService(userRepository, passwordHasher);
 
             int userId = 1;
-            var previousUser = new User
-            {
-                Id = userId,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var previousUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
-            var existingUser = new User
-            {
-                Id = userId,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
             var requestDto = new UpdateUserRequest
             {
@@ -818,16 +646,7 @@ namespace Tests.Test
                 Password = "newpassword"
             };
 
-            var expectedUser = new User
-            {
-                Id = userId,
-                FullName = existingUser.FullName,
-                Email = existingUser.Email,
-                PasswordHash = new byte[] { 0x03 },
-                PasswordSalt = new byte[] { 0x05 },
-                Role = existingUser.Role,
-                CreatedAt = existingUser.CreatedAt
-            };
+            var expectedUser = CreateUser(id: userId, fullName: existingUser.FullName, email: existingUser.Email, passwordHash: new byte[] { 0x03 }, passwordSalt: new byte[] { 0x05 }, role: existingUser.Role, createdAt: existingUser.CreatedAt);
 
             // Act
             userRepository.GetByIdAsync(userId).Returns(existingUser);
@@ -845,12 +664,7 @@ namespace Tests.Test
 
             await userRepository.Received(1).UpdateAsync(Arg.Any<User>());
 
-            Assert.NotNull(result);
-            Assert.IsType<UserResponse>(result);
-            Assert.Equal(previousUser.FullName, result.FullName);
-            Assert.Equal(previousUser.Email, result.Email);
-            Assert.Equal(previousUser.Role, result.Role);
-            Assert.Equal(existingUser.CreatedAt, result.CreatedAt);
+            AssertResponseMatches(expectedUser, result);
         }
 
         [Fact]
@@ -889,16 +703,7 @@ namespace Tests.Test
             var userService = new UserService(userRepository, passwordHasher);
 
             int userId = 1;
-            var existingUser = new User
-            {
-                Id = 1,
-                FullName = "oldname",
-                Email = "old@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: 1, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
             var requestDto = new UpdateUserRequest
             {
@@ -933,16 +738,7 @@ namespace Tests.Test
             var userService = new UserService(userRepository, passwordHasher);
 
             int userId = 1;
-            var existingUser = new User
-            {
-                Id = userId,
-                FullName = "testuser",
-                Email = "testuser@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
             userRepository.GetByIdAsync(userId).Returns(existingUser);
             userRepository.SoftDeleteAsync(userId).Returns(true);
@@ -1012,16 +808,7 @@ namespace Tests.Test
             var userService = new UserService(userRepository, passwordHasher);
 
             int userId = 1;
-            var existingUser = new User
-            {
-                Id = userId,
-                FullName = "testuser",
-                Email = "testuser@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
             userRepository.GetByIdAsync(userId).Returns(existingUser);
             userRepository.SoftDeleteAsync(userId).Returns(false);
@@ -1044,16 +831,7 @@ namespace Tests.Test
             var userService = new UserService(userRepository, passwordHasher);
 
             int userId = 1;
-            var existingUser = new User
-            {
-                Id = userId,
-                FullName = "testuser",
-                Email = "testuser@example.com",
-                PasswordHash = new byte[] { 0x01 },
-                PasswordSalt = new byte[] { 0x02 },
-                Role = Role.Entrepreneur,
-                CreatedAt = DateTime.UtcNow
-            };
+            var existingUser = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
 
             userRepository.GetByIdAsync(userId).Returns(existingUser);
             userRepository.SoftDeleteAsync(userId).Throws(new Exception("Database error"));

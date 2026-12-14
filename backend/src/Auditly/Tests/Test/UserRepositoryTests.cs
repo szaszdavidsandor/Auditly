@@ -65,6 +65,19 @@ namespace Tests.Test
             };
         }
 
+        private static void AssertResponseMatches(User expected, User? actual)
+        {
+            Assert.NotNull(actual);
+            Assert.IsType<User>(actual);
+            Assert.Equal(expected.Id, actual.Id);
+            Assert.Equal(expected.FullName, actual.FullName);
+            Assert.Equal(expected.Email, actual.Email);
+            Assert.Equal(expected.PasswordHash, actual.PasswordHash);
+            Assert.Equal(expected.PasswordSalt, actual.PasswordSalt);
+            Assert.Equal(expected.Role, actual.Role);
+            Assert.Equal(expected.CreatedAt, actual.CreatedAt);
+        }
+
         [Fact]
         public async Task GetAllAsync_ReturnsListOfUsers()
         {
@@ -98,15 +111,7 @@ namespace Tests.Test
             Assert.Equal(users.Count, actualUsers.Count);
 
             for (int i = 0; i < users.Count; i++)
-            {
-                Assert.Equal(users[i].Id, actualUsers[i].Id);
-                Assert.Equal(users[i].FullName, actualUsers[i].FullName);
-                Assert.Equal(users[i].Email, actualUsers[i].Email);
-                Assert.Equal(users[i].PasswordHash, actualUsers[i].PasswordHash);
-                Assert.Equal(users[i].PasswordSalt, actualUsers[i].PasswordSalt);
-                Assert.Equal(users[i].Role, actualUsers[i].Role);
-                Assert.Equal(users[i].CreatedAt, actualUsers[i].CreatedAt);
-            }
+                AssertResponseMatches(users[i], actualUsers[i]);
         }
 
         [Fact]
@@ -166,17 +171,7 @@ namespace Tests.Test
             //  Assert
             await dbSet.Received(1).FindAsync(userId);
 
-            Assert.NotNull(userRepositoryResult);
-
-            Assert.IsType<User>(userRepositoryResult);
-
-            Assert.Equal(user.Id, userRepositoryResult.Id);
-            Assert.Equal(user.FullName, userRepositoryResult.FullName);
-            Assert.Equal(user.Email, userRepositoryResult.Email);
-            Assert.Equal(user.PasswordHash, userRepositoryResult.PasswordHash);
-            Assert.Equal(user.PasswordSalt, userRepositoryResult.PasswordSalt);
-            Assert.Equal(user.Role, userRepositoryResult.Role);
-            Assert.Equal(user.CreatedAt, userRepositoryResult.CreatedAt);
+            AssertResponseMatches(user, userRepositoryResult);
         }
 
         [Fact]
@@ -219,20 +214,10 @@ namespace Tests.Test
             var userRepositoryResult = await userRepository.GetByEmailAsync(email);
 
             //  Assert
-            Assert.NotNull(userRepositoryResult);
-
-            Assert.IsType<User>(userRepositoryResult);
+            AssertResponseMatches(user, userRepositoryResult);
 
             Assert.IsType<string>(userRepositoryResult.Email);
             Assert.False(string.IsNullOrWhiteSpace(userRepositoryResult.Email));
-
-            Assert.Equal(user.Id, userRepositoryResult.Id);
-            Assert.Equal(user.FullName, userRepositoryResult.FullName);
-            Assert.Equal(user.Email, userRepositoryResult.Email);
-            Assert.Equal(user.PasswordHash, userRepositoryResult.PasswordHash);
-            Assert.Equal(user.PasswordSalt, userRepositoryResult.PasswordSalt);
-            Assert.Equal(user.Role, userRepositoryResult.Role);
-            Assert.Equal(user.CreatedAt, userRepositoryResult.CreatedAt);
         }
 
         [Fact]
