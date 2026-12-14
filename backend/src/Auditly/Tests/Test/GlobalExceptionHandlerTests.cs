@@ -73,6 +73,42 @@ namespace Tests.Test
         }
 
         [Fact]
+        public void ThrowTaxNumberAlreadyExists_Always_ThrowsConflict()
+        {
+            // Act
+            var exception = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowTaxNumberAlreadyExists());
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Conflict, exception.StatusCode);
+            Assert.Equal("The tax number is already exists.", exception.Message);
+        }
+
+        [Fact]
+        public void ThrowRecordAlreadyDeleted_Always_ThrowsConflict()
+        {
+            // Act
+            var exception = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowRecordAlreadyDeleted());
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Conflict, exception.StatusCode);
+            Assert.Equal("The record is already deleted.", exception.Message);
+        }
+
+        [Fact]
+        public void Handle_WhenExceptionIsNotErrorResponse_ReturnsInternalServerError()
+        {
+            // Arrange
+            var original = new Exception();
+
+            // Act
+            var result = GlobalExceptionHandler.Handle(original);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.InternalServerError, result.StatusCode);
+            Assert.Equal("An unexpected error occurred.", result.Message);
+        }
+
+        [Fact]
         public void Handle_WhenExceptionIsErrorResponse_ReturnsSameInstance()
         {
             // Arrange
