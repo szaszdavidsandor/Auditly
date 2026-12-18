@@ -8,6 +8,7 @@ using Application.DTO;
 using Application.DTO.Request;
 using Application.DTO.Response;
 using Application.Exceptions;
+using Domain.Enum;
 
 namespace Application.Services
 {
@@ -15,11 +16,19 @@ namespace Application.Services
     {
         private readonly IUserRepository _userRepository;
         private readonly IPasswordHasher _passwordHasher;
+        private readonly IEntrepreneurService _entrepreneurService;
+        private readonly ITransactionManager _transactionManager;
 
-        public UserService(IUserRepository userRepository, IPasswordHasher passwordHasher)
+        public UserService(
+            IUserRepository userRepository,
+            IPasswordHasher passwordHasher,
+            IEntrepreneurService entrepreneurService,
+            ITransactionManager transactionManager)
         {
             _userRepository = userRepository;
             _passwordHasher = passwordHasher;
+            _entrepreneurService = entrepreneurService;
+            _transactionManager = transactionManager;
         }
 
         public async Task<IEnumerable<UserResponse>> GetAllUsersAsync()
@@ -57,7 +66,7 @@ namespace Application.Services
             };
         }
 
-        public async Task<UserResponse> CreateUserAsync(CreateUserRequest requestDto)
+        public async Task<UserResponse> CreateUserAsync(CreateUserRequest requestDto, Role role)
         {
             if (string.IsNullOrWhiteSpace(requestDto.FullName)
                 || string.IsNullOrWhiteSpace(requestDto.Email)
@@ -76,8 +85,9 @@ namespace Application.Services
                 Email = requestDto.Email,
                 PasswordHash = hash,
                 PasswordSalt = salt,
+                Role = role
             };
-            
+
             var createdUser = await _userRepository.AddAsync(user);
             if (createdUser is null)
                 GlobalExceptionHandler.ThrowInvalidOperation();
@@ -184,6 +194,69 @@ namespace Application.Services
             await _userRepository.SoftDeleteAsync(id);
 
             return true;
+        }
+
+        public async Task<RegistrationResponse> RegistrationAsync(RegistrationRequest requestDto)
+        {
+            if(requestDto is null || requestDto.User is null ||
+                (requestDto.Entrepreneur is null && requestDto.Accountant is null) ||
+                (requestDto.Entrepreneur is not null && requestDto.Accountant is not null))
+                throw GlobalExceptionHandler.ThrowInvalidArgument();
+
+            await _transactionManager.BeginAsync();
+
+            try
+            {
+                if (requestDto.Entrepreneur is not null)
+                {
+                    var createdUser = await CreateUserAsync(requestDto.User, Role.Entrepreneur);
+
+                    requestDto.Entrepreneur.UserId = createdUser.Id;
+
+                    var createdEntrepreneur = await _entrepreneurService.CreateEntrepreneurAsync(requestDto.Entrepreneur);
+
+                    await _transactionManager.CommitAsync();
+
+                    return new RegistrationResponse
+                    {
+                        User = createdUser,
+                        Entrepreneur = createdEntrepreneur
+                    };
+                }
+                else if (requestDto.Accountant is not null)
+                {
+                    var createdUser = await CreateUserAsync(requestDto.User, Role.Accountant);
+
+                    requestDto.Accountant.UserId = createdUser.Id;
+
+                    //var createdAccountant = await CreateAccountantAsync(requestDto.Accountant);
+
+                    await _transactionManager.CommitAsync();
+
+                    return new RegistrationResponse
+                    {
+                        User = createdUser,
+                        //Accountant = createdAccountant
+                    };
+                }
+                else
+                {
+                    throw GlobalExceptionHandler.ThrowInvalidArgument();
+                }
+            }
+            catch
+            {
+                try
+                {
+                    await _transactionManager.RollbackAsync();
+                }
+                catch
+                {
+                    // a rollback nem irja felül az eredeti exceptiont, így itt nem dobunk újabb hibát
+                }
+
+                throw;
+            }
         }
     }
 }

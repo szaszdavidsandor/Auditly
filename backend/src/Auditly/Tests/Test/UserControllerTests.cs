@@ -178,13 +178,13 @@ namespace Tests.Test
 
             var createdUser = CreateUserResponse();
 
-            userService.CreateUserAsync(requestDto).Returns(createdUser);
+            userService.CreateUserAsync(requestDto, Role.Entrepreneur).Returns(createdUser);
 
             // Act
             var result = await controller.CreateUser(requestDto);
 
             // Assert
-            await userService.Received(1).CreateUserAsync(requestDto);
+            await userService.Received(1).CreateUserAsync(requestDto, Role.Entrepreneur);
 
             var createdResult = Assert.IsAssignableFrom<ObjectResult>(result.Result);
 
@@ -204,14 +204,14 @@ namespace Tests.Test
             var requestDto = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "Password123!" };
 
             var expected = new Exception("service failure");
-            userService.CreateUserAsync(requestDto).ThrowsAsync(expected);
+            userService.CreateUserAsync(requestDto, Role.Entrepreneur).ThrowsAsync(expected);
 
             // Act
             var exception = await Assert.ThrowsAsync<Exception>(() => controller.CreateUser(requestDto));
 
             // Assert
             Assert.Same(expected, exception);
-            await userService.Received(1).CreateUserAsync(requestDto);
+            await userService.Received(1).CreateUserAsync(requestDto, Role.Entrepreneur);
         }
 
         [Fact]

@@ -37,6 +37,13 @@ namespace Infrastructure.Repository
             return entrepreneur;
         }
 
+        public async Task<Entrepreneur?> GetByCompanyNameAsync(string companyName)
+        {
+            var entrepreneur = await _dbSet.FirstOrDefaultAsync(e => e.CompanyName == companyName);
+
+            return entrepreneur;
+        }
+
         public async Task<Entrepreneur?> AddAsync(Entrepreneur entrepreneur)
         {
             await _dbSet.AddAsync(entrepreneur);

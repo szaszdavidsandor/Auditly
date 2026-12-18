@@ -49,6 +49,12 @@ namespace Application.Exceptions
         }
 
         [DoesNotReturn]
+        public static ErrorResponse ThrowCompanyNameAlreadyExists()
+        {
+            throw new ErrorResponse(HttpStatusCode.Conflict, "The company name already exists.");
+        }
+
+        [DoesNotReturn]
         public static ErrorResponse ThrowRecordAlreadyDeleted()
         {
             throw new ErrorResponse(HttpStatusCode.Conflict, "The record is already deleted.");

@@ -1,6 +1,7 @@
 ﻿using Application.DTO.Request;
 using Application.DTO.Response;
 using Application.Interface;
+using Domain.Enum;
 using Domain.Model;
 using Microsoft.AspNetCore.Mvc;
 
@@ -35,8 +36,15 @@ namespace WebApi.Controllers
         [HttpPost("CreateUser")]
         public async Task<ActionResult<UserResponse?>> CreateUser([FromBody] CreateUserRequest requestDto)
         {
-            var createdUser = await _userService.CreateUserAsync(requestDto);
+            var createdUser = await _userService.CreateUserAsync(requestDto, Role.Entrepreneur);
             return StatusCode(StatusCodes.Status201Created, createdUser);
+        }
+
+        [HttpPost("Registration")]
+        public async Task<ActionResult<RegistrationResponse>> Registration([FromBody] RegistrationRequest requestDto)
+        {
+            var result = await _userService.RegistrationAsync(requestDto);
+            return StatusCode(StatusCodes.Status201Created, result);
         }
 
         [HttpPut("UpdateUser/{id:int}")]

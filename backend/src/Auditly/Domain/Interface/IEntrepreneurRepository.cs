@@ -12,6 +12,8 @@ namespace Domain.Interface
 
         Task<Entrepreneur?> GetByTaxNumberAsync(string taxNumber);
 
+        Task<Entrepreneur?> GetByCompanyNameAsync(string companyName);
+
         Task<Entrepreneur?> AddAsync(Entrepreneur entity);
 
         Task<Entrepreneur?> UpdateAsync(Entrepreneur entity);

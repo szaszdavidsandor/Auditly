@@ -138,6 +138,9 @@ namespace Application.Services
             if(await _entrepreneurRepository.GetByTaxNumberAsync(requestDto.TaxNumber) is not null)
                 GlobalExceptionHandler.ThrowTaxNumberAlreadyExists();
 
+            if (await _entrepreneurRepository.GetByCompanyNameAsync(requestDto.CompanyName) is not null)
+                GlobalExceptionHandler.ThrowCompanyNameAlreadyExists();
+
             if (requestDto.UserId <= 0)
                 GlobalExceptionHandler.ThrowInvalidArgument();
 
@@ -196,8 +199,14 @@ namespace Application.Services
                 entrepreneur.TaxNumber = requestDto.TaxNumber;
             }
 
-            if (requestDto.CompanyName is not null)
+            if (requestDto.CompanyName is not null && requestDto.CompanyName != entrepreneur.CompanyName)
+            {
+                var existing = await _entrepreneurRepository.GetByCompanyNameAsync(requestDto.CompanyName);
+                if (existing is not null)
+                    GlobalExceptionHandler.ThrowCompanyNameAlreadyExists();
+
                 entrepreneur.CompanyName = requestDto.CompanyName;
+            }
 
             entrepreneur.UpdatedAt = DateTime.UtcNow;
 
