@@ -84,6 +84,17 @@ namespace Tests.Test
         }
 
         [Fact]
+        public void ThrowCompanyNameAlreadyExists_Always_ThrowsConflict()
+        {
+            // Act
+            var exception = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowCompanyNameAlreadyExists());
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Conflict, exception.StatusCode);
+            Assert.Equal("The company name already exists.", exception.Message);
+        }
+
+        [Fact]
         public void ThrowRecordAlreadyDeleted_Always_ThrowsConflict()
         {
             // Act

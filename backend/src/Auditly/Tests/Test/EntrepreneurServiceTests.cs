@@ -261,6 +261,8 @@ namespace Tests.Test
             // Assert
             await entrepreneurRepository.Received(1).GetByTaxNumberAsync(requestDto.TaxNumber);
 
+            await entrepreneurRepository.Received(1).GetByCompanyNameAsync(requestDto.CompanyName);
+
             await userRepository.Received(1).GetByIdAsync(requestDto.UserId);
 
             await entrepreneurRepository.Received(1).AddAsync(Arg.Any<Entrepreneur>());
@@ -328,6 +330,40 @@ namespace Tests.Test
 
             // Assert
             await entrepreneurRepository.Received(1).GetByTaxNumberAsync(requestDto.TaxNumber);
+
+            await userRepository.DidNotReceive().GetByIdAsync(Arg.Any<int>());
+
+            await entrepreneurRepository.DidNotReceive().AddAsync(Arg.Any<Entrepreneur>());
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task CreateEntrepreneurAsync_WhenCompanyNameAlreadyExists_ThrowsConflict()
+        {
+            // Arrange
+            var entrepreneurService = new EntrepreneurService(entrepreneurRepository, userRepository);
+
+            var requestDto = new CreateEntrepreneurRequest
+            {
+                UserId = 1,
+                CompanyName = "testcompany",
+                TaxNumber = ValidTaxNumber
+            };
+
+            var existingEntrepreneur = CreateEntrepreneur(2, 2, requestDto.CompanyName, OtherValidTaxNumber);
+
+            entrepreneurRepository.GetByTaxNumberAsync(requestDto.TaxNumber).Returns((Entrepreneur?)null);
+            entrepreneurRepository.GetByCompanyNameAsync(requestDto.CompanyName).Returns(existingEntrepreneur);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => entrepreneurService.CreateEntrepreneurAsync(requestDto));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowCompanyNameAlreadyExists());
+
+            // Assert
+            await entrepreneurRepository.Received(1).GetByCompanyNameAsync(requestDto.CompanyName);
 
             await userRepository.DidNotReceive().GetByIdAsync(Arg.Any<int>());
 
@@ -487,6 +523,8 @@ namespace Tests.Test
 
             await entrepreneurRepository.DidNotReceive().GetByTaxNumberAsync(Arg.Any<string>());
 
+            await entrepreneurRepository.Received(1).GetByCompanyNameAsync("newcompany");
+
             await entrepreneurRepository.Received(1).UpdateAsync(Arg.Any<Entrepreneur>());
 
             Assert.NotNull(result);
@@ -627,6 +665,35 @@ namespace Tests.Test
 
             // Assert
             await entrepreneurRepository.Received(1).GetByTaxNumberAsync(OtherValidTaxNumber);
+
+            await entrepreneurRepository.DidNotReceive().UpdateAsync(Arg.Any<Entrepreneur>());
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task UpdateEntrepreneurAsync_WhenNewCompanyNameAlreadyExists_ThrowsConflict()
+        {
+            // Arrange
+            var entrepreneurService = new EntrepreneurService(entrepreneurRepository, userRepository);
+
+            int id = 1;
+            var existing = CreateEntrepreneur(id, 1, "oldcompany", ValidTaxNumber);
+            var other = CreateEntrepreneur(2, 2, "othercompany", OtherValidTaxNumber);
+
+            var requestDto = new UpdateEntrepreneurRequest { CompanyName = "othercompany" };
+
+            entrepreneurRepository.GetByIdAsync(id).Returns(existing);
+            entrepreneurRepository.GetByCompanyNameAsync("othercompany").Returns(other);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => entrepreneurService.UpdateEntrepreneurAsync(id, requestDto));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowCompanyNameAlreadyExists());
+
+            // Assert
+            await entrepreneurRepository.Received(1).GetByCompanyNameAsync("othercompany");
 
             await entrepreneurRepository.DidNotReceive().UpdateAsync(Arg.Any<Entrepreneur>());
 

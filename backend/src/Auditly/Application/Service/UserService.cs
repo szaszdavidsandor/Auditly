@@ -140,6 +140,13 @@ namespace Application.Services
             if (user is null)
                 GlobalExceptionHandler.ThrowNotFound();
 
+            if (requestDto.Email is not null && requestDto.Email != user.Email)
+            {
+                var existingUser = await _userRepository.GetByEmailAsync(requestDto.Email);
+                if (existingUser is not null)
+                    GlobalExceptionHandler.ThrowEmailAlreadyExists();
+            }
+
             bool isUpdated = false;
 
             if (user.FullName != requestDto.FullName && requestDto.FullName is not null)

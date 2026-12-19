@@ -215,6 +215,63 @@ namespace Tests.Test
         }
 
         [Fact]
+        public async Task Registration_WithValidRequest_ReturnsCreatedWithRegistrationResponse()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            var requestDto = new RegistrationRequest
+            {
+                User = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "Password123!" },
+                Entrepreneur = new CreateEntrepreneurRequest { CompanyName = "testcompany", TaxNumber = "12345676-1-42" }
+            };
+
+            var registrationResponse = new RegistrationResponse
+            {
+                User = CreateUserResponse(),
+                Entrepreneur = new EntrepreneurResponse { Id = 1, UserId = 1, CompanyName = "testcompany" }
+            };
+
+            userService.RegistrationAsync(requestDto).Returns(registrationResponse);
+
+            // Act
+            var result = await controller.Registration(requestDto);
+
+            // Assert
+            await userService.Received(1).RegistrationAsync(requestDto);
+
+            var createdResult = Assert.IsAssignableFrom<ObjectResult>(result.Result);
+
+            Assert.Equal(201, createdResult.StatusCode);
+
+            var actual = Assert.IsType<RegistrationResponse>(createdResult.Value);
+            Assert.Same(registrationResponse, actual);
+        }
+
+        [Fact]
+        public async Task Registration_WhenUserServiceThrows_PropagatesException()
+        {
+            // Arrange
+            var controller = new UserController(userService);
+
+            var requestDto = new RegistrationRequest
+            {
+                User = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "Password123!" },
+                Entrepreneur = new CreateEntrepreneurRequest { CompanyName = "testcompany", TaxNumber = "12345676-1-42" }
+            };
+
+            var expected = new Exception("service failure");
+            userService.RegistrationAsync(requestDto).ThrowsAsync(expected);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<Exception>(() => controller.Registration(requestDto));
+
+            // Assert
+            await userService.Received(1).RegistrationAsync(requestDto);
+            Assert.Same(expected, exception);
+        }
+
+        [Fact]
         public async Task UpdateUser_WithValidRequest_ReturnsOkWithUserResponse()
         {
             // Arrange

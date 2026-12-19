@@ -215,9 +215,23 @@ namespace Tests.Test
 
             //  Assert
             AssertResponseMatches(user, userRepositoryResult);
+        }
 
-            Assert.IsType<string>(userRepositoryResult.Email);
-            Assert.False(string.IsNullOrWhiteSpace(userRepositoryResult.Email));
+        [Fact]
+        public async Task GetByEmailAsync_WithNonExistingEmail_ReturnsNull()
+        {
+            //  Arrange
+            MockedFirstOrDefaultAsync(null);
+
+            context.Set<User>().Returns(dbSet);
+
+            var userRepository = new UserRepository(context);
+
+            //  Act
+            var result = await userRepository.GetByEmailAsync("notexisting@example.com");
+
+            //  Assert
+            Assert.Null(result);
         }
 
         [Fact]
@@ -226,7 +240,7 @@ namespace Tests.Test
             //  Arrange
             string email = "testuser@example.com";
 
-            User user = CreateUser(id: 1, fullName: "testuser", email: email, passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa });
+            User user = CreateUser(1, "testuser", email, new byte[] { 0x2d }, new byte[] { 0xaa });
 
             var queryProvider = MockedFirstOrDefaultAsync(user);
 

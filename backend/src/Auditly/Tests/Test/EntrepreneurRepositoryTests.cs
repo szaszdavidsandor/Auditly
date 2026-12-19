@@ -265,6 +265,68 @@ namespace Tests.Test
         }
 
         [Fact]
+        public async Task GetByCompanyNameAsync_WithExistingCompanyName_ReturnsEntrepreneur()
+        {
+            //  Arrange
+            string companyName = "Test Kft.";
+
+            Entrepreneur entrepreneur = CreateEntrepreneur(1, companyName, "12345676-1-42");
+
+            MockedFirstOrDefaultAsync(entrepreneur);
+
+            context.Set<Entrepreneur>().Returns(dbSet);
+
+            var entrepreneurRepository = new EntrepreneurRepository(context);
+
+            //  Act
+            var result = await entrepreneurRepository.GetByCompanyNameAsync(companyName);
+
+            //  Assert
+            AssertResponseMatches(entrepreneur, result);
+        }
+
+        [Fact]
+        public async Task GetByCompanyNameAsync_WithNonExistingCompanyName_ReturnsNull()
+        {
+            //  Arrange
+            MockedFirstOrDefaultAsync(null);
+
+            context.Set<Entrepreneur>().Returns(dbSet);
+
+            var entrepreneurRepository = new EntrepreneurRepository(context);
+
+            //  Act
+            var result = await entrepreneurRepository.GetByCompanyNameAsync("Not Existing Kft.");
+
+            //  Assert
+            Assert.Null(result);
+        }
+
+        [Fact]
+        public async Task GetByCompanyNameAsync_WhenDatabaseThrowsException_PropagatesException()
+        {
+            //  Arrange
+            string companyName = "Test Kft.";
+
+            Entrepreneur entrepreneur = CreateEntrepreneur(1, companyName, "12345676-1-42");
+
+            var queryProvider = MockedFirstOrDefaultAsync(entrepreneur);
+
+            queryProvider.ExecuteAsync<Task<Entrepreneur?>>(Arg.Any<Expression>(), Arg.Any<CancellationToken>())
+                .Throws(new Exception("Database error"));
+
+            context.Set<Entrepreneur>().Returns(dbSet);
+
+            var entrepreneurRepository = new EntrepreneurRepository(context);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<Exception>(() => entrepreneurRepository.GetByCompanyNameAsync("Test Kft."));
+
+            //  Assert
+            Assert.Equal("Database error", exception.Message);
+        }
+
+        [Fact]
         public async Task AddAsync_WithValidEntrepreneur_ReturnsEntrepreneur()
         {
             //  Arrange

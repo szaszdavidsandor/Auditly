@@ -1,6 +1,7 @@
 ﻿using Application.DTO.Request;
 using Application.DTO.Response;
 using Application.Exceptions;
+using Application.Interface;
 using Application.Services;
 using Domain.Enum;
 using Domain.Interface;
@@ -17,6 +18,8 @@ namespace Tests.Test
     {
             private IUserRepository userRepository = Substitute.For<IUserRepository>();
             private IPasswordHasher passwordHasher = Substitute.For<IPasswordHasher>();
+            private IEntrepreneurService entrepreneurService = Substitute.For<IEntrepreneurService>();
+            private ITransactionManager transactionManager = Substitute.For<ITransactionManager>();
 
         private static User CreateUser(
             int id = 1,
@@ -60,7 +63,7 @@ namespace Tests.Test
         public async Task GetAllUsersAsync_ReturnsListOfUserResponse()
         {
             //  Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             var Users = new List<User>
             {
@@ -89,7 +92,7 @@ namespace Tests.Test
         public async Task GetAllUsersAsync_WhenNoUsersExist_ReturnsEmptyList()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             userRepository.GetAllAsync().Returns(new List<User>());
 
@@ -108,7 +111,7 @@ namespace Tests.Test
         public async Task GetAllUsersAsync_WhenRepositoryThrowsException_PropagatesException()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             userRepository.GetAllAsync().Throws(new Exception("Database error"));
 
@@ -125,7 +128,7 @@ namespace Tests.Test
         public async Task GetUserByIdAsync_WithValidId_ReturnsUserResponse()
         {
             //  Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             User user = CreateUser();
 
@@ -149,7 +152,7 @@ namespace Tests.Test
         public async Task GetUserByIdAsync_WithIdLessThanOrEqualToZero_ThrowsInvalidArgument(int id)
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             // Act
             var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.GetUserByIdAsync(id));
@@ -167,7 +170,7 @@ namespace Tests.Test
         public async Task GetUserByIdAsync_WhenUserNotFound_ThrowNotFound()
         {
             //  Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 99;
 
@@ -189,7 +192,7 @@ namespace Tests.Test
         public async Task GetUserByIdAsync_WhenRepositoryThrowsException_PropagatesException()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             userRepository.GetByIdAsync(1).Throws(new Exception("Database error"));
 
@@ -206,7 +209,7 @@ namespace Tests.Test
         public async Task CreateUserAsync_WithValidCreateUserRequest_ReturnsUserResponse()
         {
             //  Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             var requestDto = new CreateUserRequest
             {
@@ -226,14 +229,14 @@ namespace Tests.Test
 
             userRepository.AddAsync(Arg.Any<User>()).Returns(createdUser);
 
-            var result = await userService.CreateUserAsync(requestDto);
+            var result = await userService.CreateUserAsync(requestDto, Role.Entrepreneur);
 
             //  Assert
             await userRepository.Received(1).GetByEmailAsync(requestDto.Email);
 
             passwordHasher.Received(1).Hash(requestDto.Password);
 
-            await userRepository.Received(1).AddAsync(Arg.Any<User>());
+            await userRepository.Received(1).AddAsync(Arg.Is<User>(u => u.Role == Role.Entrepreneur));
 
             AssertResponseMatches(createdUser, result);
         }
@@ -256,10 +259,10 @@ namespace Tests.Test
         public async Task CreateUserAsync_WithMissingOrWhitespaceFields_ThrowsBadRequest(CreateUserRequest requestDto)
         {
             //  Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             //  Act
-            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.CreateUserAsync(requestDto));
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.CreateUserAsync(requestDto, Role.Entrepreneur));
 
             var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
 
@@ -278,7 +281,7 @@ namespace Tests.Test
         public async Task CreateUserAsync_WhenEmailAlreadyExists_ThrowsConflict()
         {
             //  Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             var requestDto = new CreateUserRequest
             {
@@ -292,7 +295,7 @@ namespace Tests.Test
             userRepository.GetByEmailAsync(requestDto.Email).Returns(existingUser);
 
             //  Act
-            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.CreateUserAsync(requestDto));
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.CreateUserAsync(requestDto, Role.Entrepreneur));
 
             var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowEmailAlreadyExists());
 
@@ -311,7 +314,7 @@ namespace Tests.Test
         public async Task CreateUserAsync_WhenOnlyFullNameMatchesExistingUser_ReturnsUserResponse()
         {
             //  Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             var requestDto = new CreateUserRequest
             {
@@ -331,7 +334,7 @@ namespace Tests.Test
             userRepository.AddAsync(Arg.Any<User>()).Returns(createdUser);
 
             //  Act
-            var result = await userService.CreateUserAsync(requestDto);
+            var result = await userService.CreateUserAsync(requestDto, Role.Entrepreneur);
 
             //  Assert
             await userRepository.Received(1).GetByEmailAsync(requestDto.Email);
@@ -347,7 +350,7 @@ namespace Tests.Test
         public async Task CreateUserAsync_WhenPasswordAlreadyExists_ReturnsUserResponse()
         {
             //  Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             var requestDto = new CreateUserRequest
             {
@@ -370,7 +373,7 @@ namespace Tests.Test
             userRepository.AddAsync(Arg.Any<User>()).Returns(createdUser);
 
             //  Act
-            var result = await userService.CreateUserAsync(requestDto);
+            var result = await userService.CreateUserAsync(requestDto, Role.Entrepreneur);
 
             //  Assert
             await userRepository.Received(1).GetByEmailAsync(requestDto.Email);
@@ -389,7 +392,7 @@ namespace Tests.Test
         public async Task CreateUserAsync_WhenAddAsyncReturnsNull_ThrowsConflict()
         {
             //  Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             var requestDto = new CreateUserRequest
             {
@@ -403,7 +406,7 @@ namespace Tests.Test
             userRepository.AddAsync(Arg.Any<User>()).Returns((User?)null);
 
             //  Act
-            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.CreateUserAsync(requestDto));
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.CreateUserAsync(requestDto, Role.Entrepreneur));
 
             var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidOperation());
 
@@ -422,7 +425,7 @@ namespace Tests.Test
         public async Task CreateUserAsync_WhenRepositoryThrowsException_PropagatesException()
         {
             //  Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             var requestDto = new CreateUserRequest
             {
@@ -434,7 +437,7 @@ namespace Tests.Test
             userRepository.GetByEmailAsync(Arg.Any<string>()).Throws(new Exception("Database error"));
 
             //  Act
-            var exception = await Assert.ThrowsAsync<Exception>(() => userService.CreateUserAsync(requestDto));
+            var exception = await Assert.ThrowsAsync<Exception>(() => userService.CreateUserAsync(requestDto, Role.Entrepreneur));
 
             //  Assert
             await userRepository.Received(1).GetByEmailAsync(requestDto.Email);
@@ -448,10 +451,264 @@ namespace Tests.Test
         }
 
         [Fact]
+        public async Task CreateUserAsync_WithAccountantRole_SavesUserWithGivenRole()
+        {
+            //  Arrange
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
+
+            var requestDto = new CreateUserRequest
+            {
+                FullName = "testuser",
+                Email = "testuser@example.com",
+                Password = "Password123!"
+            };
+
+            passwordHasher.Hash(requestDto.Password).Returns((new byte[] { 0x2d }, new byte[] { 0xaa }));
+
+            userRepository.AddAsync(Arg.Any<User>()).Returns(CreateUser(role: Role.Accountant));
+
+            //  Act
+            var result = await userService.CreateUserAsync(requestDto, Role.Accountant);
+
+            //  Assert
+            await userRepository.Received(1).AddAsync(Arg.Is<User>(u => u.Role == Role.Accountant));
+
+            Assert.Equal(Role.Accountant, result.Role);
+        }
+
+        private static CreateUserRequest ValidCreateUserRequest()
+        {
+            return new CreateUserRequest
+            {
+                FullName = "testuser",
+                Email = "testuser@example.com",
+                Password = "Password123!"
+            };
+        }
+
+        private static CreateEntrepreneurRequest ValidCreateEntrepreneurRequest()
+        {
+            return new CreateEntrepreneurRequest
+            {
+                UserId = 0,
+                CompanyName = "Test Kft.",
+                TaxNumber = "12345676-1-42"
+            };
+        }
+
+        private static CreateAccountantRequest ValidCreateAccountantRequest()
+        {
+            return new CreateAccountantRequest
+            {
+                CompanyName = "Test Accounting Kft.",
+                RegistrationNumber = "12345678901234"
+            };
+        }
+
+        public static TheoryData<RegistrationRequest?> InvalidRegistrationRequests = new TheoryData<RegistrationRequest?>
+        {
+            null,
+            new RegistrationRequest { User = null, Entrepreneur = ValidCreateEntrepreneurRequest() },
+            new RegistrationRequest { User = ValidCreateUserRequest(), Entrepreneur = null, Accountant = null },
+            new RegistrationRequest { User = ValidCreateUserRequest(), Entrepreneur = ValidCreateEntrepreneurRequest(), Accountant = ValidCreateAccountantRequest() }
+        };
+
+        [Theory]
+        [MemberData(nameof(InvalidRegistrationRequests))]
+        public async Task RegistrationAsync_WithInvalidRequest_ThrowsInvalidArgument(RegistrationRequest? requestDto)
+        {
+            //  Arrange
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.RegistrationAsync(requestDto!));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
+
+            //  Assert
+            await transactionManager.DidNotReceive().BeginAsync();
+
+            await userRepository.DidNotReceive().AddAsync(Arg.Any<User>());
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task RegistrationAsync_WithEntrepreneur_CreatesUserAndEntrepreneurAndCommits()
+        {
+            //  Arrange
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
+
+            var requestDto = new RegistrationRequest
+            {
+                User = ValidCreateUserRequest(),
+                Entrepreneur = ValidCreateEntrepreneurRequest()
+            };
+
+            var createdUser = CreateUser(id: 7, role: Role.Entrepreneur);
+
+            var createdEntrepreneur = new EntrepreneurResponse { Id = 3, UserId = 7, CompanyName = "Test Kft." };
+
+            passwordHasher.Hash(requestDto.User!.Password).Returns((new byte[] { 0x2d }, new byte[] { 0xaa }));
+
+            userRepository.AddAsync(Arg.Any<User>()).Returns(createdUser);
+
+            entrepreneurService.CreateEntrepreneurAsync(Arg.Any<CreateEntrepreneurRequest>()).Returns(createdEntrepreneur);
+
+            //  Act
+            var result = await userService.RegistrationAsync(requestDto);
+
+            //  Assert
+            await transactionManager.Received(1).BeginAsync();
+
+            await userRepository.Received(1).AddAsync(Arg.Is<User>(u => u.Role == Role.Entrepreneur));
+
+            await entrepreneurService.Received(1).CreateEntrepreneurAsync(
+                Arg.Is<CreateEntrepreneurRequest>(r =>
+                    r.UserId == 7 &&
+                    r.CompanyName == "Test Kft." &&
+                    r.TaxNumber == "12345676-1-42"));
+
+            await transactionManager.Received(1).CommitAsync();
+            await transactionManager.DidNotReceive().RollbackAsync();
+
+            AssertResponseMatches(createdUser, result.User);
+            Assert.Same(createdEntrepreneur, result.Entrepreneur);
+        }
+
+        [Fact]
+        public async Task RegistrationAsync_WithAccountant_CreatesUserWithAccountantRoleAndCommits()
+        {
+            //  Arrange
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
+
+            var requestDto = new RegistrationRequest
+            {
+                User = ValidCreateUserRequest(),
+                Accountant = ValidCreateAccountantRequest()
+            };
+
+            var createdUser = CreateUser(id: 8, role: Role.Accountant);
+
+            passwordHasher.Hash(requestDto.User!.Password).Returns((new byte[] { 0x2d }, new byte[] { 0xaa }));
+
+            userRepository.AddAsync(Arg.Any<User>()).Returns(createdUser);
+
+            //  Act
+            var result = await userService.RegistrationAsync(requestDto);
+
+            //  Assert
+            await transactionManager.Received(1).BeginAsync();
+
+            await userRepository.Received(1).AddAsync(Arg.Is<User>(u => u.Role == Role.Accountant));
+
+            await entrepreneurService.DidNotReceive().CreateEntrepreneurAsync(Arg.Any<CreateEntrepreneurRequest>());
+
+            Assert.Equal(8, requestDto.Accountant!.UserId);
+
+            await transactionManager.Received(1).CommitAsync();
+            await transactionManager.DidNotReceive().RollbackAsync();
+
+            AssertResponseMatches(createdUser, result.User);
+            Assert.Null(result.Entrepreneur);
+        }
+
+        [Fact]
+        public async Task RegistrationAsync_WhenEntrepreneurCreationFails_RollsBackAndRethrowsOriginalException()
+        {
+            //  Arrange
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
+
+            var requestDto = new RegistrationRequest
+            {
+                User = ValidCreateUserRequest(),
+                Entrepreneur = ValidCreateEntrepreneurRequest()
+            };
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowTaxNumberAlreadyExists());
+
+            passwordHasher.Hash(requestDto.User!.Password).Returns((new byte[] { 0x2d }, new byte[] { 0xaa }));
+
+            userRepository.AddAsync(Arg.Any<User>()).Returns(CreateUser(id: 7, role: Role.Entrepreneur));
+
+            entrepreneurService.CreateEntrepreneurAsync(Arg.Any<CreateEntrepreneurRequest>()).ThrowsAsync(expected);
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.RegistrationAsync(requestDto));
+
+            //  Assert
+            Assert.Same(expected, exception);
+
+            await transactionManager.Received(1).BeginAsync();
+            await transactionManager.Received(1).RollbackAsync();
+            await transactionManager.DidNotReceive().CommitAsync();
+        }
+
+        [Fact]
+        public async Task RegistrationAsync_WhenUserCreationFails_RollsBackAndDoesNotCreateEntrepreneur()
+        {
+            //  Arrange
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
+
+            var requestDto = new RegistrationRequest
+            {
+                User = ValidCreateUserRequest(),
+                Entrepreneur = ValidCreateEntrepreneurRequest()
+            };
+
+            userRepository.GetByEmailAsync(requestDto.User!.Email).Returns(CreateUser());
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.RegistrationAsync(requestDto));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowEmailAlreadyExists());
+
+            //  Assert
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+
+            await entrepreneurService.DidNotReceive().CreateEntrepreneurAsync(Arg.Any<CreateEntrepreneurRequest>());
+
+            await transactionManager.Received(1).RollbackAsync();
+            await transactionManager.DidNotReceive().CommitAsync();
+        }
+
+        [Fact]
+        public async Task RegistrationAsync_WhenCommitFails_RollsBackAndPropagatesException()
+        {
+            //  Arrange
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
+
+            var requestDto = new RegistrationRequest
+            {
+                User = ValidCreateUserRequest(),
+                Entrepreneur = ValidCreateEntrepreneurRequest()
+            };
+
+            passwordHasher.Hash(requestDto.User!.Password).Returns((new byte[] { 0x2d }, new byte[] { 0xaa }));
+
+            userRepository.AddAsync(Arg.Any<User>()).Returns(CreateUser(id: 7, role: Role.Entrepreneur));
+
+            entrepreneurService.CreateEntrepreneurAsync(Arg.Any<CreateEntrepreneurRequest>())
+                .Returns(new EntrepreneurResponse { Id = 3, UserId = 7 });
+
+            transactionManager.CommitAsync().ThrowsAsync(new Exception("Commit error"));
+
+            //  Act
+            var exception = await Assert.ThrowsAsync<Exception>(() => userService.RegistrationAsync(requestDto));
+
+            //  Assert
+            Assert.Equal("Commit error", exception.Message);
+
+            await transactionManager.Received(1).RollbackAsync();
+        }
+
+        [Fact]
         public async Task UpdateUserAsync_WithValidIdAndRequest_ReturnsUserResponse()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 1;
             var previousUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
@@ -492,7 +749,7 @@ namespace Tests.Test
         public async Task UpdateUserAsync_WhenUserNotFound_ThrowNotFound()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 99;
             var requestDto = new UpdateUserRequest
@@ -524,7 +781,7 @@ namespace Tests.Test
         public async Task UpdateUserAsync_WhenNoValuesProvided_ReturnsNull()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 1;
             var previousUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
@@ -558,7 +815,7 @@ namespace Tests.Test
         public async Task UpdateUserAsync_WithFullNameFieldUpdate_ReturnsUpdatedUserResponse()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 1;
             var previousUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
@@ -595,7 +852,7 @@ namespace Tests.Test
         public async Task UpdateUserAsync_WithEmailFieldUpdate_ReturnsUpdatedUserResponse()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 1;
             var previousUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
@@ -629,10 +886,48 @@ namespace Tests.Test
         }
 
         [Fact]
+        public async Task UpdateUserAsync_WhenNewEmailAlreadyExists_ThrowsConflict()
+        {
+            // Arrange
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
+
+            int userId = 1;
+            var existingUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com");
+            var otherUser = CreateUser(id: 2, fullName: "othername", email: "taken@example.com");
+
+            var requestDto = new UpdateUserRequest
+            {
+                FullName = null,
+                Email = "taken@example.com",
+                Password = null
+            };
+
+            userRepository.GetByIdAsync(userId).Returns(existingUser);
+            userRepository.GetByEmailAsync(requestDto.Email).Returns(otherUser);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.UpdateUserAsync(userId, requestDto));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowEmailAlreadyExists());
+
+            // Assert
+            await userRepository.Received(1).GetByIdAsync(userId);
+
+            await userRepository.Received(1).GetByEmailAsync(requestDto.Email);
+
+            passwordHasher.DidNotReceive().Hash(Arg.Any<string>());
+
+            await userRepository.DidNotReceive().UpdateAsync(Arg.Any<User>());
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
         public async Task UpdateUserAsync_WithPasswordFieldUpdate_ReturnsUpdatedUserResponse()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 1;
             var previousUser = CreateUser(id: userId, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
@@ -671,7 +966,7 @@ namespace Tests.Test
         public async Task UpdateUserAsync_WhenRepositoryThrowsException_PropagatesException()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 1;
             var requestDto = new UpdateUserRequest
@@ -700,7 +995,7 @@ namespace Tests.Test
         public async Task UpdateUserAsync_WithWhitespaceFields_ThrowsArgumentException()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 1;
             var existingUser = CreateUser(id: 1, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
@@ -735,7 +1030,7 @@ namespace Tests.Test
         public async Task SoftDeleteUserAsync_WithValidIdAndExistingUser_ReturnsTrue()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 1;
             var existingUser = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
@@ -761,7 +1056,7 @@ namespace Tests.Test
         public async Task SoftDeleteUserAsync_WithIdLessThanOrEqualToZero_ThrowsInvalidArgument(int userId)
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             // Act
             var exception = await Assert.ThrowsAsync<ErrorResponse>(() => userService.SoftDeleteUserAsync(userId));
@@ -781,7 +1076,7 @@ namespace Tests.Test
         public async Task SoftDeleteUserAsync_WhenUserNotFound_ThrowsNotFound()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 99;
 
@@ -805,7 +1100,7 @@ namespace Tests.Test
         public async Task SoftDeleteUserAsync_WhenUserIsAlreadyDeleted_ThrowsRecordAlreadyDeleted()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 1;
             var existingUser = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
@@ -831,7 +1126,7 @@ namespace Tests.Test
         public async Task SoftDeleteUserAsync_WhenRepositoryThrowsException_PropagatesException()
         {
             // Arrange
-            var userService = new UserService(userRepository, passwordHasher);
+            var userService = new UserService(userRepository, passwordHasher, entrepreneurService, transactionManager);
 
             int userId = 1;
             var existingUser = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x01 }, passwordSalt: new byte[] { 0x02 });
