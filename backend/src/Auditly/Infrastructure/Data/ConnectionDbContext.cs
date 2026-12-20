@@ -88,6 +88,11 @@ namespace Infrastructure.Data
             modelBuilder.Entity<User>(entity =>
             {
                 entity.HasIndex(u => u.Email).IsUnique();
+
+                // A Role enum szövegként (pl. "Entrepreneur") tárolódik az adatbázisban
+                entity.Property(u => u.Role)
+                      .HasConversion<string>()
+                      .HasMaxLength(20);
             });
 
             // ==========================================
