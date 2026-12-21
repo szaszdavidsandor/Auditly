@@ -1,8 +1,3 @@
-:host {
-  display: block;
-  background: var(--color-bg);
-}
-
 .home-card {
   max-width: 360px;
   padding: 48px 32px;

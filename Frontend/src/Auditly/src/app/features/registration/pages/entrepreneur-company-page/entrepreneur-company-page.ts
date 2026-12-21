@@ -1,12 +1,11 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthBackground } from '../../../auth/components/auth-background/auth-background';
 import { InputField } from '../../../auth/components/input-field/input-field';
 import { LoginButton } from '../../../auth/components/login-button/login-button';
-import { Icon } from '../../../../shared/icon/icon';
 import { SelectField } from '../../components/select-field/select-field';
-import { HOME_ROUTE, SAVE_UNAVAILABLE_MESSAGE, TAX_FORM_OPTIONS } from '../../models/registration.models';
+import { HOME_ROUTE, TAX_FORM_OPTIONS } from '../../models/registration.models';
 import { RegistrationState } from '../../services/registration-state.service';
 import {
   formatTaxNumber,
@@ -22,7 +21,7 @@ const FIELD_ORDER: readonly Field[] = ['tax', 'name', 'phone', 'address'];
 
 @Component({
   selector: 'app-entrepreneur-company-page',
-  imports: [RouterLink, Icon, AuthBackground, InputField, SelectField, LoginButton],
+  imports: [RouterLink, AuthBackground, InputField, SelectField, LoginButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entrepreneur-company-page.html',
   styleUrls: [
@@ -34,11 +33,11 @@ const FIELD_ORDER: readonly Field[] = ['tax', 'name', 'phone', 'address'];
 })
 export class EntrepreneurCompanyPage {
   private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router);
 
   protected readonly company = inject(RegistrationState).company;
   protected readonly taxFormOptions = TAX_FORM_OPTIONS;
   protected readonly homeRoute = HOME_ROUTE;
-  protected readonly notice = signal<string | null>(null);
 
   private readonly submitted = signal(false);
   private readonly touched = signal(new Set<Field>());
@@ -62,7 +61,6 @@ export class EntrepreneurCompanyPage {
   protected onSubmit(event: Event): void {
     event.preventDefault();
     this.submitted.set(true);
-    this.notice.set(null);
 
     const invalid = FIELD_ORDER.find((field) => this.errors()[field]);
     if (invalid) {
@@ -70,6 +68,6 @@ export class EntrepreneurCompanyPage {
       return;
     }
 
-    this.notice.set(SAVE_UNAVAILABLE_MESSAGE);
+    this.router.navigateByUrl(HOME_ROUTE);
   }
 }

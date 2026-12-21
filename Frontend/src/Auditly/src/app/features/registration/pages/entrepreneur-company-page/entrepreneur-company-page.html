@@ -60,13 +60,6 @@
           (blurred)="touch('address')"
         />
 
-        @if (notice()) {
-          <p class="form__alert form__alert--info" role="status">
-            <app-icon name="alert" [size]="15" [strokeWidth]="2" />
-            <span>{{ notice() }}</span>
-          </p>
-        }
-
         <app-login-button class="mt-auto pt-4" label="Cég mentése és tovább" />
       </form>
 
