@@ -60,8 +60,10 @@ For more information on using the Angular CLI, including detailed command refere
 
 ## Bejelentkezés (login-page) – fejlesztői megjegyzések
 
-- Oldal: `src/app/features/auth/pages/login-page`, komponensek: `src/app/features/auth/components`
-  (`LoginCard`, `RoleSelector`, `InputField`, `PasswordField`, `RememberMe`, `LoginButton`, `LoginFooter`, `AuthBackground`).
+- Bejelentkezés: `src/app/login` (oldal: `login-page`, komponensek: `LoginCard`, `LoginFooter`).
+- Regisztráció: `src/app/register` (`register-page`, `entrepreneur-company-page`, `accountant-profile-page`).
+- Közös elemek: `src/app/shared` (SVG ikonok: `icon`, háttér: `auth-background`, valamint `InputField`,
+  `PasswordField`, `RememberMe`, `RoleSelector`, `LoginButton`, `placeholder-page`).
 - Színek / design tokenek: `src/styles/tokens.css` (CSS-változók).
 - Útvonalak: `/login`, `/forgot-password`, `/register` (placeholder), `/accountant`, `/entrepreneur` (szerepkör-guarddal védett placeholder).
 

@@ -1,9 +1,9 @@
 import { Routes } from '@angular/router';
-import { roleGuard } from './features/auth/guards/role.guard';
-import { registrationStepGuard } from './features/registration/guards/registration-step.guard';
+import { roleGuard } from './login/guards/role.guard';
+import { registrationStepGuard } from './register/guards/registration-step.guard';
 
 const loadPlaceholder = () =>
-  import('./features/auth/pages/placeholder-page/placeholder-page').then((m) => m.PlaceholderPage);
+  import('./shared/placeholder-page/placeholder-page').then((m) => m.PlaceholderPage);
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'login' },
@@ -11,7 +11,7 @@ export const routes: Routes = [
     path: 'login',
     title: 'Bejelentkezés | Auditly',
     loadComponent: () =>
-      import('./features/auth/pages/login-page/login-page').then((m) => m.LoginPage),
+      import('./login/login-page/login-page').then((m) => m.LoginPage),
   },
 
   {
@@ -28,14 +28,14 @@ export const routes: Routes = [
     path: 'register',
     title: 'Regisztráció | Auditly',
     loadComponent: () =>
-      import('./register/register-page.component').then((m) => m.RegisterPageComponent),
+      import('./register/register-page/register-page.component').then((m) => m.RegisterPageComponent),
   },
   {
     path: 'register/company',
     title: 'Céges adatok | Auditly',
     canActivate: [registrationStepGuard('entrepreneur')],
     loadComponent: () =>
-      import('./features/registration/pages/entrepreneur-company-page/entrepreneur-company-page').then(
+      import('./register/entrepreneur-company-page/entrepreneur-company-page').then(
         (m) => m.EntrepreneurCompanyPage,
       ),
   },
@@ -44,14 +44,14 @@ export const routes: Routes = [
     title: 'Könyvelői fiók regisztrálása | Auditly',
     canActivate: [registrationStepGuard('accountant')],
     loadComponent: () =>
-      import('./features/registration/pages/accountant-profile-page/accountant-profile-page').then(
+      import('./register/accountant-profile-page/accountant-profile-page').then(
         (m) => m.AccountantProfilePage,
       ),
   },
   {
     path: 'home',
     title: 'Főoldal | Auditly',
-    loadComponent: () => import('./features/home/pages/home-page/home-page').then((m) => m.HomePage),
+    loadComponent: () => import('./home/home-page/home-page').then((m) => m.HomePage),
   },
   {
     path: 'terms',
