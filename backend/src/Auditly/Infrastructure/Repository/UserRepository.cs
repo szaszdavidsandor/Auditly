@@ -12,63 +12,74 @@ namespace Infrastructure.Repository
     public class UserRepository : IUserRepository
     {
         private readonly ConnectionDbContext _context;
-        private readonly DbSet<User> _dbSet;
+        //private readonly DbSet<User> _dbSet;
 
         public UserRepository(ConnectionDbContext context)
         {
             _context = context;
-            _dbSet = _context.Set<User>();
+            //_dbSet = _context.Set<User>();
         }
 
         public async Task<IEnumerable<User>> GetAllAsync()
         {
-            return await _dbSet.ToListAsync();
+            return await _context.Users
+                .FromSql($"SELECT * FROM get_all_users()")
+                .ToListAsync();
         }
 
         public async Task<User?> GetByIdAsync(int id)
         {
-            return await _dbSet.FindAsync(id);
+            var result = await _context.Users
+                .FromSql($"SELECT * FROM get_user_by_id({id})")
+                .ToListAsync();
+
+            return result.FirstOrDefault();
         }
 
         public async Task<User?> GetByEmailAsync(string email)
         {
-            var user = await _dbSet.FirstOrDefaultAsync(u => u.Email == email);
+            var result = await _context.Users
+                .FromSql($"SELECT * FROM get_user_by_email({email})")
+                .ToListAsync();
 
-            return user;
+            return result.FirstOrDefault();
         }
 
         public async Task<User?> AddAsync(User user)
         {
-            await _dbSet.AddAsync(user);
-            await _context.SaveChangesAsync();
+            var role = user.Role.ToString();
 
-            var response = await _dbSet.FindAsync(user.Id);
+            var created = await _context.Users
+                .FromSql($@"SELECT * FROM add_user(
+                    {user.FullName}, {user.Email}, {user.PasswordHash}, {user.PasswordSalt}, {role},
+                    {user.LocationId}::integer, {user.SpecializationId}::integer,
+                    {user.IsDeleted}, {user.CreatedAt}, {user.UpdatedAt}, {user.DeletedAt}::timestamptz)")
+                .ToListAsync();
 
-            return response;
+            return created.FirstOrDefault();
         }
 
         public async Task<User?> UpdateAsync(User user)
         {
-            await _dbSet.FindAsync(user.Id);
+            var role = user.Role.ToString();
 
-            _dbSet.Update(user);
-            await _context.SaveChangesAsync();
+            var updated = await _context.Users
+                .FromSql($@"SELECT * FROM update_user(
+                    {user.Id}, {user.FullName}, {user.Email}, {user.PasswordHash}, {user.PasswordSalt}, {role},
+                    {user.LocationId}::integer, {user.SpecializationId}::integer,
+                    {user.IsDeleted}, {user.CreatedAt}, {user.UpdatedAt}, {user.DeletedAt}::timestamptz)")
+                .ToListAsync();
 
-            var response = await _dbSet.FindAsync(user.Id);
-
-            return response;
+            return updated.FirstOrDefault();
         }
 
         public async Task<bool> SoftDeleteAsync(int id)
         {
-            var user = await _dbSet.FindAsync(id);
+            var result = await _context.Database
+                .SqlQuery<bool>($"SELECT soft_delete_user({id}) AS \"Value\"")
+                .ToListAsync();
 
-            user!.IsDeleted = true;
-            user.DeletedAt = DateTime.UtcNow;
-
-            _dbSet.Update(user);
-            await _context.SaveChangesAsync();
-            return true;
+            return result.FirstOrDefault();
         }
     }
 }
