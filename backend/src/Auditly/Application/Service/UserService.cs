@@ -18,33 +18,41 @@ namespace Application.Services
         private readonly IPasswordHasher _passwordHasher;
         private readonly IEntrepreneurService _entrepreneurService;
         private readonly ITransactionManager _transactionManager;
+        private readonly ILocationService _locationService;
 
         public UserService(
             IUserRepository userRepository,
             IPasswordHasher passwordHasher,
             IEntrepreneurService entrepreneurService,
-            ITransactionManager transactionManager)
+            ITransactionManager transactionManager,
+            ILocationService locationService)
         {
             _userRepository = userRepository;
             _passwordHasher = passwordHasher;
             _entrepreneurService = entrepreneurService;
             _transactionManager = transactionManager;
+            _locationService = locationService;
         }
 
-        public async Task<IEnumerable<UserResponse>> GetAllUsersAsync()
+        private static UserResponse ToResponse(User user)
         {
-            var users = await _userRepository.GetAllAsync();
-            if (users is null)
-                GlobalExceptionHandler.ThrowNotFound();
-
-            return users.Select(user => new UserResponse
+            return new UserResponse
             {
                 Id = user.Id,
                 FullName = user.FullName,
                 Email = user.Email,
                 Role = user.Role,
                 CreatedAt = user.CreatedAt
-            });
+            };
+        }
+
+        public async Task<IEnumerable<UserResponse?>> GetAllUsersAsync()
+        {
+            var users = await _userRepository.GetAllAsync();
+            if (users is null)
+                GlobalExceptionHandler.ThrowNotFound();
+
+            return users.Select(ToResponse);
         }
 
         public async Task<UserResponse?> GetUserByIdAsync(int id)
@@ -56,17 +64,10 @@ namespace Application.Services
             if (user is null)
                 GlobalExceptionHandler.ThrowNotFound();
 
-            return new UserResponse
-            {
-                Id = user.Id,
-                FullName = user.FullName,
-                Email = user.Email,
-                Role = user.Role,
-                CreatedAt = user.CreatedAt
-            };
+            return ToResponse(user);
         }
 
-        public async Task<UserResponse> CreateUserAsync(CreateUserRequest requestDto, Role role)
+        public async Task<UserResponse?> CreateUserAsync(CreateUserRequest requestDto, Role role)
         {
             if (string.IsNullOrWhiteSpace(requestDto.FullName)
                 || string.IsNullOrWhiteSpace(requestDto.Email)
@@ -85,21 +86,15 @@ namespace Application.Services
                 Email = requestDto.Email,
                 PasswordHash = hash,
                 PasswordSalt = salt,
-                Role = role
+                Role = role,
+                LocationId = requestDto.LocationId
             };
 
             var createdUser = await _userRepository.AddAsync(user);
             if (createdUser is null)
                 GlobalExceptionHandler.ThrowInvalidOperation();
 
-            return new UserResponse
-            {
-                Id = createdUser.Id,
-                FullName = createdUser.FullName,
-                Email = createdUser.Email,
-                Role = createdUser.Role,
-                CreatedAt = createdUser.CreatedAt
-            };
+            return ToResponse(createdUser);
         }
 
         public async Task<UserResponse?> UpdateUserAsync(int id, UpdateUserRequest requestDto)
@@ -174,16 +169,7 @@ namespace Application.Services
 
             await _userRepository.UpdateAsync(user);
 
-            UserResponse response = new UserResponse
-            {
-                Id = user.Id,
-                FullName = user.FullName,
-                Email = user.Email,
-                Role = user.Role,
-                CreatedAt = user.CreatedAt
-            };
-
-            return response;
+            return ToResponse(user);
         }
 
         public async Task<bool> SoftDeleteUserAsync(int id)
@@ -214,11 +200,19 @@ namespace Application.Services
 
             try
             {
+                LocationResponse? location = null;
+
+                if (requestDto.LocationId is not null)
+                    location = await _locationService.GetLocationByIdAsync(requestDto.LocationId.Value);
+
+                requestDto.User.LocationId = requestDto.LocationId;
+
                 if (requestDto.Entrepreneur is not null)
                 {
                     var createdUser = await CreateUserAsync(requestDto.User, Role.Entrepreneur);
 
                     requestDto.Entrepreneur.UserId = createdUser.Id;
+                    requestDto.Entrepreneur.LocationId = location?.Id;
 
                     var createdEntrepreneur = await _entrepreneurService.CreateEntrepreneurAsync(requestDto.Entrepreneur);
 
@@ -227,6 +221,7 @@ namespace Application.Services
                     return new RegistrationResponse
                     {
                         User = createdUser,
+                        Location = location,
                         Entrepreneur = createdEntrepreneur
                     };
                 }
@@ -243,6 +238,7 @@ namespace Application.Services
                     return new RegistrationResponse
                     {
                         User = createdUser,
+                        Location = location,
                         //Accountant = createdAccountant
                     };
                 }

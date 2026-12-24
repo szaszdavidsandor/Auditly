@@ -15,5 +15,6 @@ namespace Application.DTO.Request
         [MaxLength(13)]
         public string TaxNumber { get; set; }
 
+        public int? LocationId { get; set; }
     }
 }

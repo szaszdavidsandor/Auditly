@@ -7,6 +7,8 @@ namespace Application.DTO.Request
         [Required]
         public CreateUserRequest? User { get; set; }
 
+        public int? LocationId { get; set; }
+
         public CreateEntrepreneurRequest? Entrepreneur { get; set; }
         public CreateAccountantRequest? Accountant { get; set; }
     }

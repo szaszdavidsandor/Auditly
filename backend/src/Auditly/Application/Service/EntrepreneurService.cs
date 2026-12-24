@@ -23,22 +23,27 @@ namespace Application.Services
             _userRepository = userRepository;
         }
 
+        private static EntrepreneurResponse ToResponse(Entrepreneur entrepreneur)
+        {
+            return new EntrepreneurResponse
+            {
+                Id = entrepreneur.Id,
+                UserId = entrepreneur.UserId,
+                CompanyName = entrepreneur.CompanyName,
+                LocationId = entrepreneur.LocationId,
+                SpecializationId = entrepreneur.SpecializationId,
+                CreatedAt = entrepreneur.CreatedAt,
+                UpdatedAt = entrepreneur.UpdatedAt,
+            };
+        }
+
         public async Task<IEnumerable<EntrepreneurResponse?>> GetAllEntrepreneursAsync()
         {
             var entrepreneurs = await _entrepreneurRepository.GetAllAsync();
             if (entrepreneurs is null)
                 GlobalExceptionHandler.ThrowNotFound();
 
-            return entrepreneurs.Select(entrepreneurs => new EntrepreneurResponse
-            {
-                Id = entrepreneurs.Id,
-                UserId = entrepreneurs.UserId,
-                CompanyName = entrepreneurs.CompanyName,
-                LocationId = entrepreneurs.LocationId,
-                SpecializationId = entrepreneurs.SpecializationId,
-                CreatedAt = entrepreneurs.CreatedAt,
-                UpdatedAt = entrepreneurs.UpdatedAt,
-            });
+            return entrepreneurs.Select(ToResponse);
         }
 
         public async Task<EntrepreneurResponse?> GetEntrepreneurByIdAsync(int id)
@@ -50,16 +55,7 @@ namespace Application.Services
             if (entrepreneur is null)
                 GlobalExceptionHandler.ThrowNotFound();
 
-            return new EntrepreneurResponse
-            {
-                Id = entrepreneur.Id,
-                UserId = entrepreneur.UserId,
-                CompanyName = entrepreneur.CompanyName,
-                LocationId = entrepreneur.LocationId,
-                SpecializationId = entrepreneur.SpecializationId,
-                CreatedAt = entrepreneur.CreatedAt,
-                UpdatedAt = entrepreneur.UpdatedAt,
-            };
+            return ToResponse(entrepreneur);
         }
 
         public bool IsValidTaxNumber(string taxNumber)
@@ -152,22 +148,14 @@ namespace Application.Services
                 UserId = requestDto.UserId,
                 CompanyName = requestDto.CompanyName,
                 TaxNumber = requestDto.TaxNumber,
+                LocationId = requestDto.LocationId,
             };
 
             var createdEntrepreneur = await _entrepreneurRepository.AddAsync(entrepreneur);
             if (createdEntrepreneur is null)
                 GlobalExceptionHandler.ThrowInvalidOperation();
 
-            return new EntrepreneurResponse
-            {
-                Id = createdEntrepreneur.Id,
-                UserId = createdEntrepreneur.UserId,
-                CompanyName = createdEntrepreneur.CompanyName,
-                LocationId = createdEntrepreneur.LocationId,
-                SpecializationId = createdEntrepreneur.SpecializationId,
-                CreatedAt = createdEntrepreneur.CreatedAt,
-                UpdatedAt = createdEntrepreneur.UpdatedAt,
-            };
+            return ToResponse(createdEntrepreneur);
         }
 
         public async Task<EntrepreneurResponse?> UpdateEntrepreneurAsync(int id, UpdateEntrepreneurRequest requestDto)
@@ -214,16 +202,7 @@ namespace Application.Services
             if (updatedEntrepreneur is null)
                 GlobalExceptionHandler.ThrowInvalidOperation();
 
-            return new EntrepreneurResponse
-            {
-                Id = updatedEntrepreneur.Id,
-                UserId = updatedEntrepreneur.UserId,
-                CompanyName = updatedEntrepreneur.CompanyName,
-                LocationId = updatedEntrepreneur.LocationId,
-                SpecializationId = updatedEntrepreneur.SpecializationId,
-                CreatedAt = updatedEntrepreneur.CreatedAt,
-                UpdatedAt = updatedEntrepreneur.UpdatedAt,
-            };
+            return ToResponse(updatedEntrepreneur);
         }
 
         public async Task<bool> SoftDeleteEntrepreneurAsync(int id)

@@ -10,6 +10,7 @@ namespace Application
         {
             services.AddScoped<IUserService, UserService>();
             services.AddScoped<IEntrepreneurService, EntrepreneurService>();
+            services.AddScoped<ILocationService, LocationService>();
 
             return services;
         }

@@ -16,5 +16,7 @@ namespace Application.DTO.Request
         [Required]
         [MaxLength(100)]
         public string Password { get; set; }
+
+        public int? LocationId { get; set; }
     }
 }
