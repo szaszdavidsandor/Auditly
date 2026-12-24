@@ -1,40 +1,90 @@
-﻿using Application.DTO.Response;
 using Domain.Enum;
 using Domain.Model;
 using Infrastructure.Data;
 using Infrastructure.Repository;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.EntityFrameworkCore.Query.Internal;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using NSubstitute.ReceivedExtensions;
-using OpenTelemetry.Trace;
-using Superpower.Model;
-using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
-using System.Net;
-using System.Runtime.InteropServices;
-using static System.Net.WebRequestMethods;
 
 namespace Tests.Test
 {
     public class UserRepositoryTests
     {
-        private ConnectionDbContext context = Substitute.For<ConnectionDbContext>(new DbContextOptions<ConnectionDbContext>());
+        private readonly ConnectionDbContext context;
 
-        private DbSet<User> dbSet = Substitute.For<DbSet<User>, IAsyncEnumerable<User>, IQueryable>();
+        private readonly DbSet<User> dbSet = Substitute.For<DbSet<User>, IAsyncEnumerable<User>, IQueryable>();
 
-        private IAsyncQueryProvider MockedFirstOrDefaultAsync(User? result)
+        private readonly IQueryable<bool> boolQuery = Substitute.For<IQueryable<bool>, IAsyncEnumerable<bool>>();
+
+        private readonly IAsyncEnumerable<User> dbSetRows;
+
+        private readonly IAsyncEnumerable<bool> boolQueryRows;
+
+        private readonly IAsyncQueryProvider fromSqlProvider = Substitute.For<IAsyncQueryProvider>();
+
+        private readonly IAsyncQueryProvider sqlQueryProvider = Substitute.For<IAsyncQueryProvider>();
+
+        public UserRepositoryTests()
         {
-            var queryProvider = Substitute.For<IAsyncQueryProvider>();
+            var options = new DbContextOptionsBuilder<ConnectionDbContext>()
+                .UseNpgsql("Host=localhost")
+                .Options;
 
-            queryProvider.ExecuteAsync<Task<User?>>(Arg.Any<Expression>(), Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult(result));
+            context = Substitute.ForPartsOf<ConnectionDbContext>(options);
+            context.Users = dbSet;
 
-            ((IQueryable)dbSet).Provider.Returns(queryProvider);
-            ((IQueryable)dbSet).Expression.Returns(Expression.Constant(dbSet));
+            dbSetRows = (IAsyncEnumerable<User>)dbSet;
+            boolQueryRows = (IAsyncEnumerable<bool>)boolQuery;
 
-            return queryProvider;
+            var entityType = context.Model.FindEntityType(typeof(User))!;
+            var queryRoot = new EntityQueryRootExpression(fromSqlProvider, entityType);
+
+            ((IQueryable)dbSet).Provider.Returns(fromSqlProvider);
+            ((IQueryable)dbSet).Expression.Returns(queryRoot);
+
+            fromSqlProvider.CreateQuery<User>(Arg.Any<Expression>()).Returns((IQueryable<User>)dbSet);
+
+            var services = ((IInfrastructure<IServiceProvider>)context).Instance;
+
+            var databaseDependencies = Substitute.For<IRelationalDatabaseFacadeDependencies>();
+            databaseDependencies.QueryProvider.Returns(sqlQueryProvider);
+            databaseDependencies.AdHocMapper.Returns(services.GetRequiredService<IAdHocMapper>());
+            databaseDependencies.TypeMappingSource.Returns(services.GetRequiredService<IRelationalTypeMappingSource>());
+
+            var database = Substitute.For<DatabaseFacade, IDatabaseFacadeDependenciesAccessor>(context);
+            ((IDatabaseFacadeDependenciesAccessor)database).Dependencies.Returns(databaseDependencies);
+
+            context.Database.Returns(database);
+
+            sqlQueryProvider.CreateQuery<bool>(Arg.Any<Expression>()).Returns(boolQuery);
+        }
+
+        private static string CalledFunctionName(IAsyncQueryProvider provider)
+        {
+            var call = provider.ReceivedCalls().First();
+
+            var queryExpression = call.GetArguments()[0];
+
+            string sql;
+
+            if (queryExpression is FromSqlQueryRootExpression fromSqlQuery)
+                sql = fromSqlQuery.Sql;
+            else
+                sql = ((SqlQueryRootExpression)queryExpression!).Sql;
+
+            int openingBracket = sql.IndexOf('(');
+            int nameStart = sql.LastIndexOf(' ', openingBracket) + 1;
+
+            string functionName = sql.Substring(nameStart, openingBracket - nameStart);
+
+            return functionName + "()";
         }
 
         private static User CreateUser(
@@ -88,59 +138,55 @@ namespace Tests.Test
 
             var users = new List<User> { user, user2 };
 
-            IAsyncEnumerable<User> asyncUsers = users.ToAsyncEnumerable();
+            IAsyncEnumerator<User> rowEnumerator = users.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            IAsyncEnumerator<User> userEnumerator = asyncUsers.GetAsyncEnumerator();
-
-            ((IAsyncEnumerable<User>)dbSet).GetAsyncEnumerator().Returns(userEnumerator);
-
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var userRepository = new UserRepository(context);
 
             //  Act
-            var userRepositoryResult = await userRepository.GetAllAsync();
+            var result = await userRepository.GetAllAsync();
 
-            var actualUsers = userRepositoryResult.ToList();
+            var actualList = result.ToList();
 
             //  Assert
-            Assert.NotNull(userRepositoryResult);
+            Assert.Equal("get_all_users()", CalledFunctionName(fromSqlProvider));
 
-            Assert.IsAssignableFrom<IEnumerable<User>>(userRepositoryResult);
+            Assert.NotNull(result);
 
-            Assert.Equal(users.Count, actualUsers.Count);
+            Assert.IsAssignableFrom<IEnumerable<User>>(result);
+
+            Assert.Equal(users.Count, actualList.Count);
 
             for (int i = 0; i < users.Count; i++)
-                AssertResponseMatches(users[i], actualUsers[i]);
+                AssertResponseMatches(users[i], actualList[i]);
         }
 
         [Fact]
         public async Task GetAllAsync_WhenNoUsersExist_ReturnsEmptyList()
         {
             //  Arrange
-            context.Set<User>().Returns(dbSet);
 
             var userRepository = new UserRepository(context);
 
             //  Act
-            var userRepositoryResult = await userRepository.GetAllAsync();
+            var result = await userRepository.GetAllAsync();
 
-            var actualUsers = userRepositoryResult.ToList();
+            var actualList = result.ToList();
 
             //  Assert
+            Assert.Equal("get_all_users()", CalledFunctionName(fromSqlProvider));
 
-            Assert.NotNull(userRepositoryResult);
-            Assert.IsAssignableFrom<IEnumerable<User>>(userRepositoryResult);
-            Assert.Empty(actualUsers);
+            Assert.NotNull(result);
+            Assert.IsAssignableFrom<IEnumerable<User>>(result);
+            Assert.Empty(actualList);
         }
 
         [Fact]
         public async Task GetAllAsync_WhenDatabaseThrowsException_PropagatesException()
         {
-            //  Arrange;
-            ((IAsyncEnumerable<User>)dbSet).GetAsyncEnumerator().Throws(new Exception("Database error"));
-
-            context.Set<User>().Returns(dbSet);
+            //  Arrange
+            dbSetRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var userRepository = new UserRepository(context);
 
@@ -148,6 +194,8 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => userRepository.GetAllAsync());
 
             //  Assert
+            Assert.Equal("get_all_users()", CalledFunctionName(fromSqlProvider));
+
             Assert.Equal("Database error", exception.Message);
         }
 
@@ -159,19 +207,20 @@ namespace Tests.Test
 
             User user = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa });
 
-            dbSet.FindAsync(userId).Returns(user);
+            var rows = new List<User> { user };
+            IAsyncEnumerator<User> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var userRepository = new UserRepository(context);
 
             //  Act
-            var userRepositoryResult = await userRepository.GetByIdAsync(userId);
+            var result = await userRepository.GetByIdAsync(userId);
 
             //  Assert
-            await dbSet.Received(1).FindAsync(userId);
+            Assert.Equal("get_user_by_id()", CalledFunctionName(fromSqlProvider));
 
-            AssertResponseMatches(user, userRepositoryResult);
+            AssertResponseMatches(user, result);
         }
 
         [Fact]
@@ -180,9 +229,7 @@ namespace Tests.Test
             //  Arrange
             int userId = 1;
 
-            dbSet.FindAsync(userId).Throws(new Exception("Database error"));
-
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var userRepository = new UserRepository(context);
 
@@ -190,11 +237,10 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => userRepository.GetByIdAsync(userId));
 
             //  Assert
-            await dbSet.Received(1).FindAsync(userId);
+            Assert.Equal("get_user_by_id()", CalledFunctionName(fromSqlProvider));
 
             Assert.Equal("Database error", exception.Message);
         }
-
 
         [Fact]
         public async Task GetByEmailAsync_WithValidEmail_ReturnsUser()
@@ -204,26 +250,26 @@ namespace Tests.Test
 
             User user = CreateUser(id: 1, fullName: "testuser", email: email, passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa });
 
-            MockedFirstOrDefaultAsync(user);
+            var rows = new List<User> { user };
+            IAsyncEnumerator<User> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var userRepository = new UserRepository(context);
 
             //  Act
-            var userRepositoryResult = await userRepository.GetByEmailAsync(email);
+            var result = await userRepository.GetByEmailAsync(email);
 
             //  Assert
-            AssertResponseMatches(user, userRepositoryResult);
+            Assert.Equal("get_user_by_email()", CalledFunctionName(fromSqlProvider));
+
+            AssertResponseMatches(user, result);
         }
 
         [Fact]
         public async Task GetByEmailAsync_WithNonExistingEmail_ReturnsNull()
         {
             //  Arrange
-            MockedFirstOrDefaultAsync(null);
-
-            context.Set<User>().Returns(dbSet);
 
             var userRepository = new UserRepository(context);
 
@@ -231,6 +277,8 @@ namespace Tests.Test
             var result = await userRepository.GetByEmailAsync("notexisting@example.com");
 
             //  Assert
+            Assert.Equal("get_user_by_email()", CalledFunctionName(fromSqlProvider));
+
             Assert.Null(result);
         }
 
@@ -240,14 +288,7 @@ namespace Tests.Test
             //  Arrange
             string email = "testuser@example.com";
 
-            User user = CreateUser(1, "testuser", email, new byte[] { 0x2d }, new byte[] { 0xaa });
-
-            var queryProvider = MockedFirstOrDefaultAsync(user);
-
-            queryProvider.ExecuteAsync<Task<User?>>(Arg.Any<Expression>(), Arg.Any<CancellationToken>())
-                .Throws(new Exception("Database error"));
-
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var userRepository = new UserRepository(context);
 
@@ -255,6 +296,8 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => userRepository.GetByEmailAsync(email));
 
             //  Assert
+            Assert.Equal("get_user_by_email()", CalledFunctionName(fromSqlProvider));
+
             Assert.Equal("Database error", exception.Message);
         }
 
@@ -266,33 +309,24 @@ namespace Tests.Test
 
             User createdUser = CreateUser(id: user.Id, fullName: user.FullName, email: user.Email, passwordHash: user.PasswordHash, passwordSalt: user.PasswordSalt);
 
-            MockedFirstOrDefaultAsync(user);
+            var rows = new List<User> { createdUser };
+            IAsyncEnumerator<User> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            dbSet.FindAsync(user.Id).Returns(createdUser);
-
-            context.SaveChangesAsync().Returns(1);
-
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var userRepository = new UserRepository(context);
 
             //  Act
-            var userRepositoryResult = await userRepository.AddAsync(user);
+            var result = await userRepository.AddAsync(user);
 
             //  Assert
-            await dbSet.Received(1).AddAsync(user);
+            Assert.Equal("add_user()", CalledFunctionName(fromSqlProvider));
 
-            await context.Received(1).SaveChangesAsync();
+            Assert.NotNull(result);
 
-            await dbSet.Received(1).FindAsync(user.Id);
+            Assert.IsType<User>(result);
 
-            Assert.NotNull(userRepositoryResult);
-
-            Assert.IsType<User>(userRepositoryResult);
-
-            Assert.NotNull(userRepositoryResult);
-
-            Assert.NotSame(user, userRepositoryResult);
+            Assert.NotSame(user, result);
         }
 
         [Fact]
@@ -301,11 +335,7 @@ namespace Tests.Test
             //  Arrange
             User user = CreateUser(fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa });
 
-            MockedFirstOrDefaultAsync(null);
-
-            context.SaveChangesAsync().Throws(new Exception("Database error"));
-
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var userRepository = new UserRepository(context);
 
@@ -313,9 +343,7 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => userRepository.AddAsync(user));
 
             //  Assert
-            await dbSet.Received(1).AddAsync(user);
-
-            await context.Received(1).SaveChangesAsync();
+            Assert.Equal("add_user()", CalledFunctionName(fromSqlProvider));
 
             Assert.Equal("Database error", exception.Message);
         }
@@ -328,29 +356,24 @@ namespace Tests.Test
 
             User user = CreateUser(id: 1, fullName: "newname", email: "new@example.com", passwordHash: new byte[] { 0x74 }, passwordSalt: new byte[] { 0xbb });
 
-            dbSet.FindAsync(user.Id).Returns(existingUser);
+            var rows = new List<User> { existingUser };
+            IAsyncEnumerator<User> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.SaveChangesAsync().Returns(1);
-
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var userRepository = new UserRepository(context);
 
             //  Act
-            var userRepositoryResult = await userRepository.UpdateAsync(user);
+            var result = await userRepository.UpdateAsync(user);
 
             //  Assert
-            await dbSet.Received(2).FindAsync(user.Id);
+            Assert.Equal("update_user()", CalledFunctionName(fromSqlProvider));
 
-            dbSet.Received(1).Update(user);
+            Assert.NotNull(result);
 
-            await context.Received(1).SaveChangesAsync();
+            Assert.NotSame(user, result);
 
-            Assert.NotNull(userRepositoryResult);
-
-            Assert.NotSame(user, userRepositoryResult);
-
-            Assert.Same(existingUser, userRepositoryResult);
+            AssertResponseMatches(existingUser, result);
         }
 
         [Fact]
@@ -361,29 +384,24 @@ namespace Tests.Test
 
             User user = CreateUser(id: 1, fullName: "newname");
 
-            dbSet.FindAsync(user.Id).Returns(existingUser);
+            var rows = new List<User> { existingUser };
+            IAsyncEnumerator<User> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.SaveChangesAsync().Returns(1);
-
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var userRepository = new UserRepository(context);
 
             //  Act
-            var userRepositoryResult = await userRepository.UpdateAsync(user);
+            var result = await userRepository.UpdateAsync(user);
 
             //  Assert
-            await dbSet.Received(2).FindAsync(user.Id);
+            Assert.Equal("update_user()", CalledFunctionName(fromSqlProvider));
 
-            dbSet.Received(1).Update(user);
+            Assert.NotNull(result);
 
-            await context.Received(1).SaveChangesAsync();
+            Assert.NotSame(user, result);
 
-            Assert.NotNull(userRepositoryResult);
-
-            Assert.NotSame(user, userRepositoryResult);
-
-            Assert.Same(existingUser, userRepositoryResult);
+            AssertResponseMatches(existingUser, result);
         }
 
         [Fact]
@@ -394,32 +412,27 @@ namespace Tests.Test
 
             User user = CreateUser(id: 1, email: "new@example.com");
 
-            dbSet.FindAsync(user.Id).Returns(existingUser);
+            var rows = new List<User> { existingUser };
+            IAsyncEnumerator<User> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.SaveChangesAsync().Returns(1);
-
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var userRepository = new UserRepository(context);
 
             //  Act
-            var userRepositoryResult = await userRepository.UpdateAsync(user);
+            var result = await userRepository.UpdateAsync(user);
 
             //  Assert
-            await dbSet.Received(2).FindAsync(user.Id);
+            Assert.Equal("update_user()", CalledFunctionName(fromSqlProvider));
 
-            dbSet.Received(1).Update(user);
+            Assert.NotNull(result);
 
-            await context.Received(1).SaveChangesAsync();
+            Assert.NotSame(user, result);
 
-            Assert.NotNull(userRepositoryResult);
-
-            Assert.NotSame(user, userRepositoryResult);
-
-            Assert.Equal(existingUser.FullName, userRepositoryResult.FullName);
-            Assert.NotEqual(user.Email, userRepositoryResult.Email);
-            Assert.Equal(existingUser.PasswordHash, userRepositoryResult.PasswordHash);
-            Assert.Equal(existingUser.PasswordSalt, userRepositoryResult.PasswordSalt);
+            Assert.Equal(existingUser.FullName, result.FullName);
+            Assert.NotEqual(user.Email, result.Email);
+            Assert.Equal(existingUser.PasswordHash, result.PasswordHash);
+            Assert.Equal(existingUser.PasswordSalt, result.PasswordSalt);
         }
 
         [Fact]
@@ -430,44 +443,33 @@ namespace Tests.Test
 
             User user = CreateUser(id: 1, passwordHash: new byte[] { 0x74 }, passwordSalt: new byte[] { 0xbb });
 
-            dbSet.FindAsync(user.Id).Returns(existingUser);
+            var rows = new List<User> { existingUser };
+            IAsyncEnumerator<User> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.SaveChangesAsync().Returns(1);
-
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var userRepository = new UserRepository(context);
 
             //  Act
-            var userRepositoryResult = await userRepository.UpdateAsync(user);
+            var result = await userRepository.UpdateAsync(user);
 
             //  Assert
-            await dbSet.Received(2).FindAsync(user.Id);
+            Assert.Equal("update_user()", CalledFunctionName(fromSqlProvider));
 
-            dbSet.Received(1).Update(user);
+            Assert.NotNull(result);
 
-            await context.Received(1).SaveChangesAsync();
+            Assert.NotSame(user, result);
 
-            Assert.NotNull(userRepositoryResult);
-
-            Assert.NotSame(user, userRepositoryResult);
-
-            Assert.Same(existingUser, userRepositoryResult);
+            AssertResponseMatches(existingUser, result);
         }
 
         [Fact]
         public async Task UpdateAsync_WhenDatabaseThrowsException_PropagatesException()
         {
             //  Arrange
-            User existingUser = CreateUser(id: 1, fullName: "oldname", email: "old@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa }, role: Role.Entrepreneur, createdAt: DateTime.UtcNow);
-
             User user = CreateUser(id: 1, fullName: "newname", email: "old@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa });
 
-            dbSet.FindAsync(user.Id).Returns(existingUser);
-
-            context.SaveChangesAsync().Throws(new Exception("Database error"));
-
-            context.Set<User>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var userRepository = new UserRepository(context);
 
@@ -475,11 +477,7 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => userRepository.UpdateAsync(user));
 
             //  Assert
-            await dbSet.Received(1).FindAsync(user.Id);
-
-            dbSet.Received(1).Update(user);
-
-            await context.Received(1).SaveChangesAsync();
+            Assert.Equal("update_user()", CalledFunctionName(fromSqlProvider));
 
             Assert.Equal("Database error", exception.Message);
         }
@@ -490,45 +488,20 @@ namespace Tests.Test
             //  Arrange
             int userId = 1;
 
-            User existingUser = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa }, role: Role.Entrepreneur, isDeleted: false, createdAt: DateTime.UtcNow);
+            var rows = new List<bool> { true };
+            IAsyncEnumerator<bool> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            User user = CreateUser(isDeleted: true, createdAt: DateTime.UtcNow);
-
-            dbSet.FindAsync(userId).Returns(existingUser);
-
-            context.SaveChangesAsync().Returns(1);
-
-            context.Set<User>().Returns(dbSet);
+            boolQueryRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var userRepository = new UserRepository(context);
 
-            DateTime beforeDelete = DateTime.UtcNow;
-
             //  Act
-            var userRepositoryResult = await userRepository.SoftDeleteAsync(userId);
-
-            DateTime afterDelete = DateTime.UtcNow;
+            var result = await userRepository.SoftDeleteAsync(userId);
 
             //  Assert
-            await dbSet.Received(1).FindAsync(userId);
+            Assert.Equal("soft_delete_user()", CalledFunctionName(sqlQueryProvider));
 
-            dbSet.Received(1).Update(existingUser);
-
-            await context.Received(1).SaveChangesAsync();
-
-            Assert.True(userRepositoryResult);
-
-            dbSet.DidNotReceive().Remove(Arg.Any<User>());
-
-            var userAfterDelete = await dbSet.FindAsync(userId);
-
-            Assert.NotNull(userAfterDelete);
-
-            Assert.True(userAfterDelete.IsDeleted);
-
-            Assert.NotNull(userAfterDelete.DeletedAt);
-
-            Assert.InRange(userAfterDelete.DeletedAt.Value, beforeDelete, afterDelete);
+            Assert.True(result);
         }
 
         [Fact]
@@ -537,13 +510,7 @@ namespace Tests.Test
             //  Arrange
             int userId = 1;
 
-            User existingUser = CreateUser(id: userId, fullName: "testuser", email: "testuser@example.com", passwordHash: new byte[] { 0x2d }, passwordSalt: new byte[] { 0xaa }, role: Role.Entrepreneur, isDeleted: false, createdAt: DateTime.UtcNow);
-
-            dbSet.FindAsync(userId).Returns(existingUser);
-
-            context.SaveChangesAsync().Throws(new Exception("Database error"));
-
-            context.Set<User>().Returns(dbSet);
+            boolQueryRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var userRepository = new UserRepository(context);
 
@@ -551,13 +518,7 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => userRepository.SoftDeleteAsync(userId));
 
             //  Assert
-            await dbSet.Received(1).FindAsync(userId);
-
-            dbSet.Received(1).Update(existingUser);
-
-            dbSet.DidNotReceive().Remove(Arg.Any<User>());
-
-            await context.Received(1).SaveChangesAsync();
+            Assert.Equal("soft_delete_user()", CalledFunctionName(sqlQueryProvider));
 
             Assert.Equal("Database error", exception.Message);
         }

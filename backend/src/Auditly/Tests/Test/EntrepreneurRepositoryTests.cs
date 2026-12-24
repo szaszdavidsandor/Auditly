@@ -2,7 +2,12 @@ using Domain.Model;
 using Infrastructure.Data;
 using Infrastructure.Repository;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.EntityFrameworkCore.Query.Internal;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using System.Linq.Expressions;
@@ -11,21 +16,74 @@ namespace Tests.Test
 {
     public class EntrepreneurRepositoryTests
     {
-        private ConnectionDbContext context = Substitute.For<ConnectionDbContext>(new DbContextOptions<ConnectionDbContext>());
+        private readonly ConnectionDbContext context;
 
-        private DbSet<Entrepreneur> dbSet = Substitute.For<DbSet<Entrepreneur>, IAsyncEnumerable<Entrepreneur>, IQueryable>();
+        private readonly DbSet<Entrepreneur> dbSet = Substitute.For<DbSet<Entrepreneur>, IAsyncEnumerable<Entrepreneur>, IQueryable>();
 
-        private IAsyncQueryProvider MockedFirstOrDefaultAsync(Entrepreneur? result)
+        private readonly IQueryable<bool> boolQuery = Substitute.For<IQueryable<bool>, IAsyncEnumerable<bool>>();
+
+        private readonly IAsyncEnumerable<Entrepreneur> dbSetRows;
+
+        private readonly IAsyncEnumerable<bool> boolQueryRows;
+
+        private readonly IAsyncQueryProvider fromSqlProvider = Substitute.For<IAsyncQueryProvider>();
+
+        private readonly IAsyncQueryProvider sqlQueryProvider = Substitute.For<IAsyncQueryProvider>();
+
+        public EntrepreneurRepositoryTests()
         {
-            var queryProvider = Substitute.For<IAsyncQueryProvider>();
+            var options = new DbContextOptionsBuilder<ConnectionDbContext>()
+                .UseNpgsql("Host=localhost")
+                .Options;
 
-            queryProvider.ExecuteAsync<Task<Entrepreneur?>>(Arg.Any<Expression>(), Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult(result));
+            context = Substitute.ForPartsOf<ConnectionDbContext>(options);
+            context.Entrepreneurs = dbSet;
 
-            ((IQueryable)dbSet).Provider.Returns(queryProvider);
-            ((IQueryable)dbSet).Expression.Returns(Expression.Constant(dbSet));
+            dbSetRows = (IAsyncEnumerable<Entrepreneur>)dbSet;
+            boolQueryRows = (IAsyncEnumerable<bool>)boolQuery;
 
-            return queryProvider;
+            var entityType = context.Model.FindEntityType(typeof(Entrepreneur))!;
+            var queryRoot = new EntityQueryRootExpression(fromSqlProvider, entityType);
+
+            ((IQueryable)dbSet).Provider.Returns(fromSqlProvider);
+            ((IQueryable)dbSet).Expression.Returns(queryRoot);
+
+            fromSqlProvider.CreateQuery<Entrepreneur>(Arg.Any<Expression>()).Returns((IQueryable<Entrepreneur>)dbSet);
+
+            var services = ((IInfrastructure<IServiceProvider>)context).Instance;
+
+            var databaseDependencies = Substitute.For<IRelationalDatabaseFacadeDependencies>();
+            databaseDependencies.QueryProvider.Returns(sqlQueryProvider);
+            databaseDependencies.AdHocMapper.Returns(services.GetRequiredService<IAdHocMapper>());
+            databaseDependencies.TypeMappingSource.Returns(services.GetRequiredService<IRelationalTypeMappingSource>());
+
+            var database = Substitute.For<DatabaseFacade, IDatabaseFacadeDependenciesAccessor>(context);
+            ((IDatabaseFacadeDependenciesAccessor)database).Dependencies.Returns(databaseDependencies);
+
+            context.Database.Returns(database);
+
+            sqlQueryProvider.CreateQuery<bool>(Arg.Any<Expression>()).Returns(boolQuery);
+        }
+
+        private static string CalledFunctionName(IAsyncQueryProvider provider)
+        {
+            var call = provider.ReceivedCalls().First();
+
+            var queryExpression = call.GetArguments()[0];
+
+            string sql;
+
+            if (queryExpression is FromSqlQueryRootExpression fromSqlQuery)
+                sql = fromSqlQuery.Sql;
+            else
+                sql = ((SqlQueryRootExpression)queryExpression!).Sql;
+
+            int openingBracket = sql.IndexOf('(');
+            int nameStart = sql.LastIndexOf(' ', openingBracket) + 1;
+
+            string functionName = sql.Substring(nameStart, openingBracket - nameStart);
+
+            return functionName + "()";
         }
 
         private static Entrepreneur CreateEntrepreneur(
@@ -72,13 +130,9 @@ namespace Tests.Test
 
             var entrepreneurs = new List<Entrepreneur> { entrepreneur, entrepreneur2 };
 
-            IAsyncEnumerable<Entrepreneur> asyncEntrepreneurs = entrepreneurs.ToAsyncEnumerable();
+            IAsyncEnumerator<Entrepreneur> rowEnumerator = entrepreneurs.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            IAsyncEnumerator<Entrepreneur> entrepreneurEnumerator = asyncEntrepreneurs.GetAsyncEnumerator();
-
-            ((IAsyncEnumerable<Entrepreneur>)dbSet).GetAsyncEnumerator().Returns(entrepreneurEnumerator);
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -88,6 +142,8 @@ namespace Tests.Test
             var actualEntrepreneurs = result.ToList();
 
             //  Assert
+            Assert.Equal("get_all_entrepreneurs()", CalledFunctionName(fromSqlProvider));
+
             Assert.NotNull(result);
 
             Assert.IsAssignableFrom<IEnumerable<Entrepreneur>>(result);
@@ -102,7 +158,6 @@ namespace Tests.Test
         public async Task GetAllAsync_WhenNoEntrepreneursExist_ReturnsEmptyList()
         {
             //  Arrange
-            context.Set<Entrepreneur>().Returns(dbSet);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -112,6 +167,8 @@ namespace Tests.Test
             var actualEntrepreneurs = result.ToList();
 
             //  Assert
+            Assert.Equal("get_all_entrepreneurs()", CalledFunctionName(fromSqlProvider));
+
             Assert.NotNull(result);
             Assert.IsAssignableFrom<IEnumerable<Entrepreneur>>(result);
             Assert.Empty(actualEntrepreneurs);
@@ -121,9 +178,7 @@ namespace Tests.Test
         public async Task GetAllAsync_WhenDatabaseThrowsException_PropagatesException()
         {
             //  Arrange
-            ((IAsyncEnumerable<Entrepreneur>)dbSet).GetAsyncEnumerator().Throws(new Exception("Database error"));
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -131,6 +186,8 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => entrepreneurRepository.GetAllAsync());
 
             //  Assert
+            Assert.Equal("get_all_entrepreneurs()", CalledFunctionName(fromSqlProvider));
+
             Assert.Equal("Database error", exception.Message);
         }
 
@@ -142,9 +199,10 @@ namespace Tests.Test
 
             Entrepreneur entrepreneur = CreateEntrepreneur(entrepreneurId);
 
-            dbSet.FindAsync(entrepreneurId).Returns(entrepreneur);
+            var rows = new List<Entrepreneur> { entrepreneur };
+            IAsyncEnumerator<Entrepreneur> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -152,7 +210,7 @@ namespace Tests.Test
             var result = await entrepreneurRepository.GetByIdAsync(entrepreneurId);
 
             //  Assert
-            await dbSet.Received(1).FindAsync(entrepreneurId);
+            Assert.Equal("get_entrepreneur_by_id()", CalledFunctionName(fromSqlProvider));
 
             AssertResponseMatches(entrepreneur, result);
         }
@@ -163,17 +221,13 @@ namespace Tests.Test
             //  Arrange
             int entrepreneurId = 99;
 
-            dbSet.FindAsync(entrepreneurId).Returns((Entrepreneur?)null);
-
-            context.Set<Entrepreneur>().Returns(dbSet);
-
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
             //  Act
             var result = await entrepreneurRepository.GetByIdAsync(entrepreneurId);
 
             //  Assert
-            await dbSet.Received(1).FindAsync(entrepreneurId);
+            Assert.Equal("get_entrepreneur_by_id()", CalledFunctionName(fromSqlProvider));
 
             Assert.Null(result);
         }
@@ -184,9 +238,7 @@ namespace Tests.Test
             //  Arrange
             int entrepreneurId = 1;
 
-            dbSet.FindAsync(entrepreneurId).Throws(new Exception("Database error"));
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -194,7 +246,7 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => entrepreneurRepository.GetByIdAsync(entrepreneurId));
 
             //  Assert
-            await dbSet.Received(1).FindAsync(entrepreneurId);
+            Assert.Equal("get_entrepreneur_by_id()", CalledFunctionName(fromSqlProvider));
 
             Assert.Equal("Database error", exception.Message);
         }
@@ -207,9 +259,10 @@ namespace Tests.Test
 
             Entrepreneur entrepreneur = CreateEntrepreneur(1, "Test Kft.", taxNumber);
 
-            MockedFirstOrDefaultAsync(entrepreneur);
+            var rows = new List<Entrepreneur> { entrepreneur };
+            IAsyncEnumerator<Entrepreneur> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -217,6 +270,8 @@ namespace Tests.Test
             var result = await entrepreneurRepository.GetByTaxNumberAsync(taxNumber);
 
             //  Assert
+            Assert.Equal("get_entrepreneur_by_tax_number()", CalledFunctionName(fromSqlProvider));
+
             AssertResponseMatches(entrepreneur, result);
 
             Assert.False(string.IsNullOrWhiteSpace(result.TaxNumber));
@@ -227,9 +282,6 @@ namespace Tests.Test
         public async Task GetByTaxNumberAsync_WithNonExistingTaxNumber_ReturnsNull()
         {
             //  Arrange
-            MockedFirstOrDefaultAsync(null);
-
-            context.Set<Entrepreneur>().Returns(dbSet);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -237,6 +289,8 @@ namespace Tests.Test
             var result = await entrepreneurRepository.GetByTaxNumberAsync("xxxxxxxx-y-zz");
 
             //  Assert
+            Assert.Equal("get_entrepreneur_by_tax_number()", CalledFunctionName(fromSqlProvider));
+
             Assert.Null(result);
         }
 
@@ -246,14 +300,7 @@ namespace Tests.Test
             //  Arrange
             string taxNumber = "12345678-1-42";
 
-            Entrepreneur entrepreneur = CreateEntrepreneur(1, "Test Kft.", taxNumber);
-
-            var queryProvider = MockedFirstOrDefaultAsync(entrepreneur);
-
-            queryProvider.ExecuteAsync<Task<Entrepreneur?>>(Arg.Any<Expression>(), Arg.Any<CancellationToken>())
-                .Throws(new Exception("Database error"));
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -261,6 +308,8 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => entrepreneurRepository.GetByTaxNumberAsync(taxNumber));
 
             //  Assert
+            Assert.Equal("get_entrepreneur_by_tax_number()", CalledFunctionName(fromSqlProvider));
+
             Assert.Equal("Database error", exception.Message);
         }
 
@@ -272,9 +321,10 @@ namespace Tests.Test
 
             Entrepreneur entrepreneur = CreateEntrepreneur(1, companyName, "12345676-1-42");
 
-            MockedFirstOrDefaultAsync(entrepreneur);
+            var rows = new List<Entrepreneur> { entrepreneur };
+            IAsyncEnumerator<Entrepreneur> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -282,6 +332,8 @@ namespace Tests.Test
             var result = await entrepreneurRepository.GetByCompanyNameAsync(companyName);
 
             //  Assert
+            Assert.Equal("get_entrepreneur_by_company_name()", CalledFunctionName(fromSqlProvider));
+
             AssertResponseMatches(entrepreneur, result);
         }
 
@@ -289,9 +341,6 @@ namespace Tests.Test
         public async Task GetByCompanyNameAsync_WithNonExistingCompanyName_ReturnsNull()
         {
             //  Arrange
-            MockedFirstOrDefaultAsync(null);
-
-            context.Set<Entrepreneur>().Returns(dbSet);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -299,6 +348,8 @@ namespace Tests.Test
             var result = await entrepreneurRepository.GetByCompanyNameAsync("Not Existing Kft.");
 
             //  Assert
+            Assert.Equal("get_entrepreneur_by_company_name()", CalledFunctionName(fromSqlProvider));
+
             Assert.Null(result);
         }
 
@@ -306,16 +357,7 @@ namespace Tests.Test
         public async Task GetByCompanyNameAsync_WhenDatabaseThrowsException_PropagatesException()
         {
             //  Arrange
-            string companyName = "Test Kft.";
-
-            Entrepreneur entrepreneur = CreateEntrepreneur(1, companyName, "12345676-1-42");
-
-            var queryProvider = MockedFirstOrDefaultAsync(entrepreneur);
-
-            queryProvider.ExecuteAsync<Task<Entrepreneur?>>(Arg.Any<Expression>(), Arg.Any<CancellationToken>())
-                .Throws(new Exception("Database error"));
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -323,6 +365,8 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => entrepreneurRepository.GetByCompanyNameAsync("Test Kft."));
 
             //  Assert
+            Assert.Equal("get_entrepreneur_by_company_name()", CalledFunctionName(fromSqlProvider));
+
             Assert.Equal("Database error", exception.Message);
         }
 
@@ -345,11 +389,10 @@ namespace Tests.Test
                 TaxNumber = entrepreneur.TaxNumber
             };
 
-            dbSet.FindAsync(entrepreneur.Id).Returns(createdEntrepreneur);
+            var rows = new List<Entrepreneur> { createdEntrepreneur };
+            IAsyncEnumerator<Entrepreneur> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.SaveChangesAsync().Returns(1);
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -357,11 +400,7 @@ namespace Tests.Test
             var result = await entrepreneurRepository.AddAsync(entrepreneur);
 
             //  Assert
-            await dbSet.Received(1).AddAsync(entrepreneur);
-
-            await context.Received(1).SaveChangesAsync();
-
-            await dbSet.Received(1).FindAsync(entrepreneur.Id);
+            Assert.Equal("add_entrepreneur()", CalledFunctionName(fromSqlProvider));
 
             Assert.NotNull(result);
 
@@ -385,9 +424,7 @@ namespace Tests.Test
                 TaxNumber = "12345678-1-42"
             };
 
-            context.SaveChangesAsync().Throws(new Exception("Database error"));
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -395,11 +432,7 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => entrepreneurRepository.AddAsync(entrepreneur));
 
             //  Assert
-            await dbSet.Received(1).AddAsync(entrepreneur);
-
-            await context.Received(1).SaveChangesAsync();
-
-            await dbSet.DidNotReceive().FindAsync(Arg.Any<object[]>());
+            Assert.Equal("add_entrepreneur()", CalledFunctionName(fromSqlProvider));
 
             Assert.Equal("Database error", exception.Message);
         }
@@ -412,12 +445,10 @@ namespace Tests.Test
 
             Entrepreneur entrepreneur = CreateEntrepreneur(1, "New Kft.", "87654321-2-13");
 
+            var rows = new List<Entrepreneur> { existingEntrepreneur };
+            IAsyncEnumerator<Entrepreneur> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            dbSet.FindAsync(entrepreneur.Id).Returns(existingEntrepreneur);
-
-            context.SaveChangesAsync().Returns(1);
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -425,17 +456,13 @@ namespace Tests.Test
             var result = await entrepreneurRepository.UpdateAsync(entrepreneur);
 
             //  Assert
-            await dbSet.Received(2).FindAsync(entrepreneur.Id);
-
-            dbSet.Received(1).Update(entrepreneur);
-
-            await context.Received(1).SaveChangesAsync();
+            Assert.Equal("update_entrepreneur()", CalledFunctionName(fromSqlProvider));
 
             Assert.NotNull(result);
 
             Assert.NotSame(entrepreneur, result);
 
-            Assert.Same(existingEntrepreneur, result);
+            AssertResponseMatches(existingEntrepreneur, result);
         }
 
         [Fact]
@@ -444,14 +471,12 @@ namespace Tests.Test
             //  Arrange
             Entrepreneur existingEntrepreneur = CreateEntrepreneur(1, "Old Kft.", "12345678-1-42");
 
-            Entrepreneur entrepreneur = CreateEntrepreneur
-            (1, "New Kft.");
+            Entrepreneur entrepreneur = CreateEntrepreneur(1, "New Kft.");
 
-            dbSet.FindAsync(entrepreneur.Id).Returns(existingEntrepreneur);
+            var rows = new List<Entrepreneur> { existingEntrepreneur };
+            IAsyncEnumerator<Entrepreneur> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.SaveChangesAsync().Returns(1);
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -459,17 +484,13 @@ namespace Tests.Test
             var result = await entrepreneurRepository.UpdateAsync(entrepreneur);
 
             //  Assert
-            await dbSet.Received(2).FindAsync(entrepreneur.Id);
-
-            dbSet.Received(1).Update(entrepreneur);
-
-            await context.Received(1).SaveChangesAsync();
+            Assert.Equal("update_entrepreneur()", CalledFunctionName(fromSqlProvider));
 
             Assert.NotNull(result);
 
             Assert.NotSame(entrepreneur, result);
 
-            Assert.Same(existingEntrepreneur, result);
+            AssertResponseMatches(existingEntrepreneur, result);
         }
 
         [Fact]
@@ -484,11 +505,10 @@ namespace Tests.Test
                 TaxNumber = "87654321-2-13"
             };
 
-            dbSet.FindAsync(entrepreneur.Id).Returns(existingEntrepreneur);
+            var rows = new List<Entrepreneur> { existingEntrepreneur };
+            IAsyncEnumerator<Entrepreneur> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            context.SaveChangesAsync().Returns(1);
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -496,32 +516,22 @@ namespace Tests.Test
             var result = await entrepreneurRepository.UpdateAsync(entrepreneur);
 
             //  Assert
-            await dbSet.Received(2).FindAsync(entrepreneur.Id);
-
-            dbSet.Received(1).Update(entrepreneur);
-
-            await context.Received(1).SaveChangesAsync();
+            Assert.Equal("update_entrepreneur()", CalledFunctionName(fromSqlProvider));
 
             Assert.NotNull(result);
 
             Assert.NotSame(entrepreneur, result);
 
-            Assert.Same(existingEntrepreneur, result);
+            AssertResponseMatches(existingEntrepreneur, result);
         }
 
         [Fact]
         public async Task UpdateAsync_WhenDatabaseThrowsException_PropagatesException()
         {
             //  Arrange
-            Entrepreneur existingEntrepreneur = CreateEntrepreneur(1, "Old Kft.", "12345678-1-42");
-
             Entrepreneur entrepreneur = CreateEntrepreneur(1, "New Kft.", "12345678-1-42");
 
-            dbSet.FindAsync(entrepreneur.Id).Returns(existingEntrepreneur);
-
-            context.SaveChangesAsync().Throws(new Exception("Database error"));
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            dbSetRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -529,11 +539,7 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => entrepreneurRepository.UpdateAsync(entrepreneur));
 
             //  Assert
-            await dbSet.Received(1).FindAsync(entrepreneur.Id);
-
-            dbSet.Received(1).Update(entrepreneur);
-
-            await context.Received(1).SaveChangesAsync();
+            Assert.Equal("update_entrepreneur()", CalledFunctionName(fromSqlProvider));
 
             Assert.Equal("Database error", exception.Message);
         }
@@ -544,43 +550,20 @@ namespace Tests.Test
             //  Arrange
             int entrepreneurId = 1;
 
-            Entrepreneur existingEntrepreneur = CreateEntrepreneur(entrepreneurId);
+            var rows = new List<bool> { true };
+            IAsyncEnumerator<bool> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
 
-            dbSet.FindAsync(entrepreneurId).Returns(existingEntrepreneur);
-
-            context.SaveChangesAsync().Returns(1);
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            boolQueryRows.GetAsyncEnumerator().Returns(rowEnumerator);
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
-
-            DateTime beforeDelete = DateTime.UtcNow;
 
             //  Act
             var result = await entrepreneurRepository.SoftDeleteAsync(entrepreneurId);
 
-            DateTime afterDelete = DateTime.UtcNow;
-
             //  Assert
-            await dbSet.Received(1).FindAsync(entrepreneurId);
-
-            dbSet.Received(1).Update(existingEntrepreneur);
-
-            await context.Received(1).SaveChangesAsync();
+            Assert.Equal("soft_delete_entrepreneur()", CalledFunctionName(sqlQueryProvider));
 
             Assert.True(result);
-
-            dbSet.DidNotReceive().Remove(Arg.Any<Entrepreneur>());
-
-            var entrepreneurAfterDelete = await dbSet.FindAsync(entrepreneurId);
-
-            Assert.NotNull(entrepreneurAfterDelete);
-
-            Assert.True(entrepreneurAfterDelete.IsDeleted);
-
-            Assert.NotNull(entrepreneurAfterDelete.DeletedAt);
-
-            Assert.InRange(entrepreneurAfterDelete.DeletedAt.Value, beforeDelete, afterDelete);
         }
 
         [Fact]
@@ -589,13 +572,7 @@ namespace Tests.Test
             //  Arrange
             int entrepreneurId = 1;
 
-            Entrepreneur existingEntrepreneur = CreateEntrepreneur(entrepreneurId);
-
-            dbSet.FindAsync(entrepreneurId).Returns(existingEntrepreneur);
-
-            context.SaveChangesAsync().Throws(new Exception("Database error"));
-
-            context.Set<Entrepreneur>().Returns(dbSet);
+            boolQueryRows.GetAsyncEnumerator().Throws(new Exception("Database error"));
 
             var entrepreneurRepository = new EntrepreneurRepository(context);
 
@@ -603,13 +580,7 @@ namespace Tests.Test
             var exception = await Assert.ThrowsAsync<Exception>(() => entrepreneurRepository.SoftDeleteAsync(entrepreneurId));
 
             //  Assert
-            await dbSet.Received(1).FindAsync(entrepreneurId);
-
-            dbSet.Received(1).Update(existingEntrepreneur);
-
-            dbSet.DidNotReceive().Remove(Arg.Any<Entrepreneur>());
-
-            await context.Received(1).SaveChangesAsync();
+            Assert.Equal("soft_delete_entrepreneur()", CalledFunctionName(sqlQueryProvider));
 
             Assert.Equal("Database error", exception.Message);
         }
