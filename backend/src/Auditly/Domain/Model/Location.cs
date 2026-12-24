@@ -10,10 +10,13 @@ public class Location
     public int Id { get; set; }
 
     [Required]
+    [MaxLength(100)]
     public string City { get; set; } = string.Empty;
     [Required]
+    [MaxLength(20)]
     public string ZipCode { get; set; } = string.Empty;
     [Required]
+    [MaxLength(100)]
     public string Address { get; set; } = string.Empty;
 
     // Audit mezők
