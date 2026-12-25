@@ -19,10 +19,6 @@ public class Accountant
     [MaxLength(14)]
     public string RegistrationNumber { get; set; }
 
-    [Required]
-    [MaxLength(30)]
-    public string Phone { get; set; }
-
     public int? SpecializationId { get; set; }
     public Specialization? Specialization { get; set; }
 

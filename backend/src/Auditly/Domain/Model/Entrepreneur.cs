@@ -19,13 +19,6 @@ public class Entrepreneur
     [MaxLength(13)]
     public string TaxNumber { get; set; }
 
-    [Required]
-    public string Iban { get; set; }
-
-    [Required]
-    [MaxLength(30)]
-    public string Phone { get; set; }
-
     public int? LocationId { get; set; }
     public Location? Location { get; set; }
 

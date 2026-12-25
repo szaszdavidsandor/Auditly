@@ -19,6 +19,10 @@ public class User
     public string Email { get; set; }
 
     [Required]
+    [MaxLength(30)]
+    public string Phone { get; set; }
+
+    [Required]
     public byte[] PasswordHash { get; set; }
 
     [Required]
