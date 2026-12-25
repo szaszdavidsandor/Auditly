@@ -10,29 +10,27 @@ public class User
     public int Id { get; set; }
 
     [Required]
-    [MaxLength(50)]
-    public string FullName { get; set; } = string.Empty;
+    [MaxLength(100)]
+    public string FullName { get; set; }
 
     [Required]
     [EmailAddress]
-    [MaxLength(100)]
-    public string Email { get; set; } = string.Empty;
+    [MaxLength(200)]
+    public string Email { get; set; }
 
     [Required]
-    public byte[] PasswordHash { get; set; } = new byte[0];
+    [MaxLength(30)]
+    public string Phone { get; set; }
 
     [Required]
-    public byte[] PasswordSalt { get; set; } = new byte[0];
+    public byte[] PasswordHash { get; set; }
+
+    [Required]
+    public byte[] PasswordSalt { get; set; }
 
 
     [Required]
     public Role Role { get; set; }  // 'Entrepreneur', 'Accountant', 'Admin'
-
-    public int? LocationId { get; set; }
-    public Location? Location { get; set; }
-
-    public int? SpecializationId { get; set; }
-    public Specialization? Specialization { get; set; }
 
 
     public bool IsDeleted { get; set; } = false;

@@ -10,8 +10,8 @@ public class Specialization
     public int Id { get; set; }
 
     [Required]
-    [MaxLength(100)]
-    public string Name { get; set; } = string.Empty;
+    [MaxLength(200)]
+    public string Name { get; set; }
 
     [MaxLength(200)]
     public string? Description { get; set; }
@@ -26,5 +26,5 @@ public class Specialization
 
 
     // Visszamutató navigációs kapcsolat
-    public ICollection<Entrepreneur> Entrepreneurs { get; set; } = new List<Entrepreneur>();
+    public ICollection<Accountant> Accountants { get; set; } = new List<Accountant>();
 }
