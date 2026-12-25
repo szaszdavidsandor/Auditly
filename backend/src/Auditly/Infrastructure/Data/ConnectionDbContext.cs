@@ -82,22 +82,17 @@ namespace Infrastructure.Data
             // ==========================================
             modelBuilder.Entity<Entrepreneur>(entity =>
             {
-                entity.HasIndex(e => e.Iban).IsUnique();
                 entity.HasIndex(e => e.TaxNumber).IsUnique();
-                entity.HasIndex(e => e.Phone).IsUnique();
-            }
-            );
+            });
 
             // ==========================================
             // 6. Accountant unique kulcsok
             // ==========================================
             modelBuilder.Entity<Accountant>(entity =>
             {
-                entity.HasIndex(e => e.Phone).IsUnique();
                 entity.HasIndex(e => e.RegistrationNumber).IsUnique();
 
-            }
-            );
+            });
 
 
 
