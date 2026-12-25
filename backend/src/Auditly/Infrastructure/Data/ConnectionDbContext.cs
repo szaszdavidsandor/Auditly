@@ -59,31 +59,18 @@ namespace Infrastructure.Data
             });
 
             // ==========================================
-            // 4. SPECIALIZATION <-> ENTREPRENEUR (1:N kapcsolat)
+            // 4. SPECIALIZATION <-> ACCOUNTANT (1:N kapcsolat)
             // ==========================================
-            modelBuilder.Entity<Entrepreneur>(entity =>
+            modelBuilder.Entity<Accountant>(entity =>
             {
-                entity.HasOne(e => e.Specialization)
-                      .WithMany(s => s.Entrepreneurs)
-                      .HasForeignKey(e => e.SpecializationId)
+                entity.HasOne(a => a.Specialization)
+                      .WithMany(s => s.Accountants)
+                      .HasForeignKey(a => a.SpecializationId)
                       .OnDelete(DeleteBehavior.SetNull);
-                      
-                      
             });
 
             // ==========================================
-            // 5. USER <-> LOCATION (Cascade Delete)
-            // ==========================================
-            modelBuilder.Entity<User>(entity =>
-            {
-                entity.HasOne(u => u.Location)
-                      .WithMany()
-                      .HasForeignKey(u => u.LocationId)
-                      .OnDelete(DeleteBehavior.Cascade);
-            });
-
-            // ==========================================
-            // 6. USER EMAIL UNIQUE
+            // 5. USER EMAIL UNIQUE
             // ==========================================
             modelBuilder.Entity<User>(entity =>
             {
@@ -97,7 +84,6 @@ namespace Infrastructure.Data
             {
                 entity.HasIndex(e => e.Iban).IsUnique();
                 entity.HasIndex(e => e.TaxNumber).IsUnique();
-                entity.HasIndex(e => e.CompanyName).IsUnique();
                 entity.HasIndex(e => e.Phone).IsUnique();
             }
             );
@@ -107,7 +93,6 @@ namespace Infrastructure.Data
             // ==========================================
             modelBuilder.Entity<Accountant>(entity =>
             {
-                entity.HasIndex(e => e.CompanyName).IsUnique();
                 entity.HasIndex(e => e.Phone).IsUnique();
                 entity.HasIndex(e => e.RegistrationNumber).IsUnique();
 
