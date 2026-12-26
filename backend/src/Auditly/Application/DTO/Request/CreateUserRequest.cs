@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Application.DTO.Request
 {
@@ -17,6 +17,8 @@ namespace Application.DTO.Request
         [MaxLength(100)]
         public string Password { get; set; }
 
-        public int? LocationId { get; set; }
+        [Required]
+        [MaxLength(30)]
+        public string Phone { get; set; }
     }
 }

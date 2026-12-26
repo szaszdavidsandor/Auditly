@@ -1,4 +1,4 @@
-using Domain.Enum;
+﻿using Domain.Enum;
 using Domain.Model;
 using Infrastructure.Data;
 using Infrastructure.Repository;
@@ -105,9 +105,7 @@ namespace Tests.Test
                 PasswordHash = passwordHash ?? new byte[0],
                 PasswordSalt = passwordSalt ?? new byte[0],
                 Role = role ?? Role.Entrepreneur,
-                LocationId = null,
-                Location = null,
-                SpecializationId = null,
+                Phone = "+36201234567",
                 IsDeleted = isDeleted,
                 CreatedAt = createdAt ?? DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,

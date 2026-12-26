@@ -31,7 +31,6 @@ namespace Application.Services
                 UserId = entrepreneur.UserId,
                 CompanyName = entrepreneur.CompanyName,
                 LocationId = entrepreneur.LocationId,
-                SpecializationId = entrepreneur.SpecializationId,
                 CreatedAt = entrepreneur.CreatedAt,
                 UpdatedAt = entrepreneur.UpdatedAt,
             };

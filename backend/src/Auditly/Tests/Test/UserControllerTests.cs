@@ -1,4 +1,4 @@
-using Application.DTO.Request;
+﻿using Application.DTO.Request;
 using Application.DTO.Response;
 using Application.Interface;
 using Domain.Enum;
@@ -174,7 +174,7 @@ namespace Tests.Test
             // Arrange
             var controller = new UserController(userService);
 
-            var requestDto = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "Password123!" };
+            var requestDto = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Phone = "+36201234567", Password = "Password123!" };
 
             var createdUser = CreateUserResponse();
 
@@ -201,7 +201,7 @@ namespace Tests.Test
             // Arrange
             var controller = new UserController(userService);
 
-            var requestDto = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "Password123!" };
+            var requestDto = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Phone = "+36201234567", Password = "Password123!" };
 
             var expected = new Exception("service failure");
             userService.CreateUserAsync(requestDto, Role.Entrepreneur).ThrowsAsync(expected);
@@ -222,7 +222,7 @@ namespace Tests.Test
 
             var requestDto = new RegistrationRequest
             {
-                User = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "Password123!" },
+                User = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Phone = "+36201234567", Password = "Password123!" },
                 Entrepreneur = new CreateEntrepreneurRequest { CompanyName = "testcompany", TaxNumber = "12345676-1-42" }
             };
 
@@ -256,7 +256,7 @@ namespace Tests.Test
 
             var requestDto = new RegistrationRequest
             {
-                User = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Password = "Password123!" },
+                User = new CreateUserRequest { FullName = "testuser", Email = "testuser@example.com", Phone = "+36201234567", Password = "Password123!" },
                 Entrepreneur = new CreateEntrepreneurRequest { CompanyName = "testcompany", TaxNumber = "12345676-1-42" }
             };
 

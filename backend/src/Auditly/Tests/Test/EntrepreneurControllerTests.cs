@@ -1,4 +1,4 @@
-using Application.DTO.Request;
+﻿using Application.DTO.Request;
 using Application.DTO.Response;
 using Application.Interface;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +14,7 @@ namespace Tests.Test
 
         private int entrepreneurId = 1;
 
-        private static EntrepreneurResponse CreateEntrepreneurResponse(int id = 1, int userId = 1, string companyName = "testcompany", int? locationId = null, int? specializationId = null, DateTime? createdAt = null, DateTime? updatedAt = null)
+        private static EntrepreneurResponse CreateEntrepreneurResponse(int id = 1, int userId = 1, string companyName = "testcompany", int? locationId = null, DateTime? createdAt = null, DateTime? updatedAt = null)
         {
             return new EntrepreneurResponse
             {
@@ -22,7 +22,6 @@ namespace Tests.Test
                 UserId = userId,
                 CompanyName = companyName,
                 LocationId = locationId,
-                SpecializationId = specializationId,
                 CreatedAt = createdAt ?? DateTime.UtcNow,
                 UpdatedAt = updatedAt ?? DateTime.UtcNow
             };
@@ -36,7 +35,6 @@ namespace Tests.Test
             Assert.Equal(expected.UserId, actual.UserId);
             Assert.Equal(expected.CompanyName, actual.CompanyName);
             Assert.Equal(expected.LocationId, actual.LocationId);
-            Assert.Equal(expected.SpecializationId, actual.SpecializationId);
             Assert.Equal(expected.CreatedAt, actual.CreatedAt);
             Assert.Equal(expected.UpdatedAt, actual.UpdatedAt);
         }
@@ -49,7 +47,7 @@ namespace Tests.Test
 
             var entrepreneurs = new List<EntrepreneurResponse?>
             {
-                CreateEntrepreneurResponse(id: 1, userId: 10, companyName: "Company One", locationId: 1, specializationId: 2),
+                CreateEntrepreneurResponse(id: 1, userId: 10, companyName: "Company One", locationId: 1),
                 CreateEntrepreneurResponse(id: 2, userId: 20, companyName: "Company Two")
             };
 
@@ -117,7 +115,7 @@ namespace Tests.Test
             // Arrange
             var controller = new EntrepreneurController(entrepreneurService);
 
-            var entrepreneur = CreateEntrepreneurResponse(id: entrepreneurId, userId: 10, companyName: "Company One", locationId: 1, specializationId: 2);
+            var entrepreneur = CreateEntrepreneurResponse(id: entrepreneurId, userId: 10, companyName: "Company One", locationId: 1);
 
             entrepreneurService.GetEntrepreneurByIdAsync(entrepreneurId).Returns(entrepreneur);
 

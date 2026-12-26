@@ -1,4 +1,4 @@
-using Domain.Model;
+﻿using Domain.Model;
 using Infrastructure.Data;
 using Infrastructure.Repository;
 using Microsoft.EntityFrameworkCore;
@@ -99,8 +99,6 @@ namespace Tests.Test
                 TaxNumber = taxNumber,
                 LocationId = null,
                 Location = null,
-                SpecializationId = null,
-                Specialization = null,
                 IsDeleted = false,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,
@@ -117,7 +115,6 @@ namespace Tests.Test
             Assert.Equal(expected.CompanyName, actual.CompanyName);
             Assert.Equal(expected.TaxNumber, actual.TaxNumber);
             Assert.Equal(expected.LocationId, actual.LocationId);
-            Assert.Equal(expected.SpecializationId, actual.SpecializationId);
             Assert.Equal(expected.CreatedAt, actual.CreatedAt);
         }
 

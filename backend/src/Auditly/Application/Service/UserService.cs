@@ -1,4 +1,4 @@
-﻿using Domain.Interface;
+using Domain.Interface;
 using Application.Interface;
 using Domain.Model;
 using System.Collections.Generic;
@@ -41,6 +41,7 @@ namespace Application.Services
                 Id = user.Id,
                 FullName = user.FullName,
                 Email = user.Email,
+                Phone = user.Phone,
                 Role = user.Role,
                 CreatedAt = user.CreatedAt
             };
@@ -71,6 +72,7 @@ namespace Application.Services
         {
             if (string.IsNullOrWhiteSpace(requestDto.FullName)
                 || string.IsNullOrWhiteSpace(requestDto.Email)
+                || string.IsNullOrWhiteSpace(requestDto.Phone)
                 || string.IsNullOrWhiteSpace(requestDto.Password))
                 GlobalExceptionHandler.ThrowInvalidArgument();
 
@@ -86,8 +88,8 @@ namespace Application.Services
                 Email = requestDto.Email,
                 PasswordHash = hash,
                 PasswordSalt = salt,
-                Role = role,
-                LocationId = requestDto.LocationId
+                Phone = requestDto.Phone,
+                Role = role
             };
 
             var createdUser = await _userRepository.AddAsync(user);
@@ -104,6 +106,7 @@ namespace Application.Services
 
             if (requestDto.FullName is null &&
                 requestDto.Email is null &&
+                requestDto.Phone is null &&
                 requestDto.Password is null)
                 return null;
 
@@ -122,6 +125,9 @@ namespace Application.Services
                     GlobalExceptionHandler.ThrowInvalidArgument();
                 }
             }
+
+            if (requestDto.Phone is not null && string.IsNullOrWhiteSpace(requestDto.Phone))
+                GlobalExceptionHandler.ThrowInvalidArgument();
 
             if (string.IsNullOrWhiteSpace(requestDto.Password))
             {
@@ -153,6 +159,12 @@ namespace Application.Services
             if (user.Email != requestDto.Email && requestDto.Email is not null)
             {
                 user.Email = requestDto.Email;
+                isUpdated = true;
+            }
+
+            if (requestDto.Phone is not null && user.Phone != requestDto.Phone)
+            {
+                user.Phone = requestDto.Phone;
                 isUpdated = true;
             }
 
@@ -204,8 +216,6 @@ namespace Application.Services
 
                 if (requestDto.LocationId is not null)
                     location = await _locationService.GetLocationByIdAsync(requestDto.LocationId.Value);
-
-                requestDto.User.LocationId = requestDto.LocationId;
 
                 if (requestDto.Entrepreneur is not null)
                 {

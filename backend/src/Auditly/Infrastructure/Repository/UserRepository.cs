@@ -51,8 +51,7 @@ namespace Infrastructure.Repository
 
             var created = await _context.Users
                 .FromSql($@"SELECT * FROM add_user(
-                    {user.FullName}, {user.Email}, {user.PasswordHash}, {user.PasswordSalt}, {role},
-                    {user.LocationId}::integer, {user.SpecializationId}::integer,
+                    {user.FullName}, {user.Email}, {user.PasswordHash}, {user.PasswordSalt}, {role}, {user.Phone},
                     {user.IsDeleted}, {user.CreatedAt}, {user.UpdatedAt}, {user.DeletedAt}::timestamptz)")
                 .ToListAsync();
 
@@ -65,8 +64,7 @@ namespace Infrastructure.Repository
 
             var updated = await _context.Users
                 .FromSql($@"SELECT * FROM update_user(
-                    {user.Id}, {user.FullName}, {user.Email}, {user.PasswordHash}, {user.PasswordSalt}, {role},
-                    {user.LocationId}::integer, {user.SpecializationId}::integer,
+                    {user.Id}, {user.FullName}, {user.Email}, {user.PasswordHash}, {user.PasswordSalt}, {role}, {user.Phone},
                     {user.IsDeleted}, {user.CreatedAt}, {user.UpdatedAt}, {user.DeletedAt}::timestamptz)")
                 .ToListAsync();
 

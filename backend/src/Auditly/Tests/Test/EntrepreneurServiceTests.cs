@@ -1,4 +1,4 @@
-using Application.DTO.Request;
+﻿using Application.DTO.Request;
 using Application.DTO.Response;
 using Application.Exceptions;
 using Application.Services;
@@ -26,7 +26,6 @@ namespace Tests.Test
                 CompanyName = companyName,
                 TaxNumber = taxNumber,
                 LocationId = null,
-                SpecializationId = null,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -40,7 +39,6 @@ namespace Tests.Test
             Assert.Equal(expected.UserId, actual.UserId);
             Assert.Equal(expected.CompanyName, actual.CompanyName);
             Assert.Equal(expected.LocationId, actual.LocationId);
-            Assert.Equal(expected.SpecializationId, actual.SpecializationId);
             Assert.Equal(expected.CreatedAt, actual.CreatedAt);
             Assert.Equal(expected.UpdatedAt, actual.UpdatedAt);
         }

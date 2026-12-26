@@ -10,7 +10,6 @@ namespace Application.DTO.Response
         public string CompanyName { get; set; } = string.Empty;
 
         public int? LocationId { get; set; }
-        public int? SpecializationId { get; set; }
 
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
