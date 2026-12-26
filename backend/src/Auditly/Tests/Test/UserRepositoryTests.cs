@@ -1,90 +1,15 @@
 ﻿using Domain.Enum;
 using Domain.Model;
-using Infrastructure.Data;
 using Infrastructure.Repository;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Query;
-using Microsoft.EntityFrameworkCore.Query.Internal;
-using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using System.Linq.Expressions;
 
 namespace Tests.Test
 {
-    public class UserRepositoryTests
+    public class UserRepositoryTests : RepositoryTestBase<User>
     {
-        private readonly ConnectionDbContext context;
-
-        private readonly DbSet<User> dbSet = Substitute.For<DbSet<User>, IAsyncEnumerable<User>, IQueryable>();
-
-        private readonly IQueryable<bool> boolQuery = Substitute.For<IQueryable<bool>, IAsyncEnumerable<bool>>();
-
-        private readonly IAsyncEnumerable<User> dbSetRows;
-
-        private readonly IAsyncEnumerable<bool> boolQueryRows;
-
-        private readonly IAsyncQueryProvider fromSqlProvider = Substitute.For<IAsyncQueryProvider>();
-
-        private readonly IAsyncQueryProvider sqlQueryProvider = Substitute.For<IAsyncQueryProvider>();
-
-        public UserRepositoryTests()
+        public UserRepositoryTests() : base((context, dbSet) => context.Users = dbSet)
         {
-            var options = new DbContextOptionsBuilder<ConnectionDbContext>()
-                .UseNpgsql("Host=localhost")
-                .Options;
-
-            context = Substitute.ForPartsOf<ConnectionDbContext>(options);
-            context.Users = dbSet;
-
-            dbSetRows = (IAsyncEnumerable<User>)dbSet;
-            boolQueryRows = (IAsyncEnumerable<bool>)boolQuery;
-
-            var entityType = context.Model.FindEntityType(typeof(User))!;
-            var queryRoot = new EntityQueryRootExpression(fromSqlProvider, entityType);
-
-            ((IQueryable)dbSet).Provider.Returns(fromSqlProvider);
-            ((IQueryable)dbSet).Expression.Returns(queryRoot);
-
-            fromSqlProvider.CreateQuery<User>(Arg.Any<Expression>()).Returns((IQueryable<User>)dbSet);
-
-            var services = ((IInfrastructure<IServiceProvider>)context).Instance;
-
-            var databaseDependencies = Substitute.For<IRelationalDatabaseFacadeDependencies>();
-            databaseDependencies.QueryProvider.Returns(sqlQueryProvider);
-            databaseDependencies.AdHocMapper.Returns(services.GetRequiredService<IAdHocMapper>());
-            databaseDependencies.TypeMappingSource.Returns(services.GetRequiredService<IRelationalTypeMappingSource>());
-
-            var database = Substitute.For<DatabaseFacade, IDatabaseFacadeDependenciesAccessor>(context);
-            ((IDatabaseFacadeDependenciesAccessor)database).Dependencies.Returns(databaseDependencies);
-
-            context.Database.Returns(database);
-
-            sqlQueryProvider.CreateQuery<bool>(Arg.Any<Expression>()).Returns(boolQuery);
-        }
-
-        private static string CalledFunctionName(IAsyncQueryProvider provider)
-        {
-            var call = provider.ReceivedCalls().First();
-
-            var queryExpression = call.GetArguments()[0];
-
-            string sql;
-
-            if (queryExpression is FromSqlQueryRootExpression fromSqlQuery)
-                sql = fromSqlQuery.Sql;
-            else
-                sql = ((SqlQueryRootExpression)queryExpression!).Sql;
-
-            int openingBracket = sql.IndexOf('(');
-            int nameStart = sql.LastIndexOf(' ', openingBracket) + 1;
-
-            string functionName = sql.Substring(nameStart, openingBracket - nameStart);
-
-            return functionName + "()";
         }
 
         private static User CreateUser(
