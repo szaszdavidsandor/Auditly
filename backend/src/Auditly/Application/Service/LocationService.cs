@@ -121,7 +121,7 @@ namespace Application.Services
             if (location is null)
                 GlobalExceptionHandler.ThrowNotFound();
 
-            if (location.DeletedAt is not null)
+            if (location.IsDeleted)
                 GlobalExceptionHandler.ThrowRecordAlreadyDeleted();
 
             await _locationRepository.SoftDeleteAsync(id);

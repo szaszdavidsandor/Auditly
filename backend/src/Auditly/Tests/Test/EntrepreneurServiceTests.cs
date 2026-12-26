@@ -584,6 +584,31 @@ namespace Tests.Test
             Assert.Null(result);
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        [InlineData(int.MinValue)]
+        public async Task UpdateEntrepreneurAsync_WithIdLessThanOrEqualToZero_ThrowsInvalidArgument(int id)
+        {
+            // Arrange
+            var entrepreneurService = new EntrepreneurService(entrepreneurRepository, userRepository);
+
+            var requestDto = new UpdateEntrepreneurRequest { CompanyName = "newcompany" };
+
+            // Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => entrepreneurService.UpdateEntrepreneurAsync(id, requestDto));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowInvalidArgument());
+
+            // Assert
+            await entrepreneurRepository.DidNotReceive().GetByIdAsync(Arg.Any<int>());
+
+            await entrepreneurRepository.DidNotReceive().UpdateAsync(Arg.Any<Entrepreneur>());
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
         public static TheoryData<UpdateEntrepreneurRequest> InvalidUpdateEntrepreneurRequests = new TheoryData<UpdateEntrepreneurRequest>
         {
             new UpdateEntrepreneurRequest { CompanyName = "", TaxNumber = null },
