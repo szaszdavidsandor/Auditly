@@ -54,9 +54,7 @@ namespace Infrastructure.Repository
             var created = await _context.Entrepreneurs
                 .FromSql($@"SELECT * FROM add_entrepreneur(
                     {entrepreneur.UserId}, {entrepreneur.CompanyName}, {entrepreneur.TaxNumber},
-                    {entrepreneur.LocationId}::integer,
-                    {entrepreneur.CreatedAt}, {entrepreneur.UpdatedAt}, {entrepreneur.IsDeleted},
-                    {entrepreneur.DeletedAt}::timestamptz)")
+                    {entrepreneur.LocationId}::integer)")
                 .ToListAsync();
 
             return created.FirstOrDefault();
@@ -66,10 +64,8 @@ namespace Infrastructure.Repository
         {
             var updated = await _context.Entrepreneurs
                 .FromSql($@"SELECT * FROM update_entrepreneur(
-                    {entrepreneur.Id}, {entrepreneur.UserId}, {entrepreneur.CompanyName}, {entrepreneur.TaxNumber},
-                    {entrepreneur.LocationId}::integer,
-                    {entrepreneur.CreatedAt}, {entrepreneur.UpdatedAt}, {entrepreneur.IsDeleted},
-                    {entrepreneur.DeletedAt}::timestamptz)")
+                    {entrepreneur.Id}, {entrepreneur.CompanyName}, {entrepreneur.TaxNumber},
+                    {entrepreneur.LocationId}::integer)")
                 .ToListAsync();
 
             return updated.FirstOrDefault();

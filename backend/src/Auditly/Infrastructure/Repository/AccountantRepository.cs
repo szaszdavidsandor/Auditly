@@ -64,7 +64,7 @@ namespace Infrastructure.Repository
         {
             var updated = await _context.Accountants
                 .FromSql($@"SELECT * FROM update_accountant(
-                    {accountant.Id}, {accountant.UserId}, {accountant.CompanyName}, {accountant.RegistrationNumber},
+                    {accountant.Id}, {accountant.CompanyName}, {accountant.RegistrationNumber},
                     {accountant.SpecializationId}::integer)")
                 .ToListAsync();
 

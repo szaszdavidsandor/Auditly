@@ -35,8 +35,7 @@ namespace Infrastructure.Repository
         {
             var created = await _context.Locations
                 .FromSql($@"SELECT * FROM add_location(
-                    {location.City}, {location.ZipCode}, {location.Address},
-                    {location.CreatedAt}, {location.UpdatedAt}, {location.DeletedAt}::timestamptz)")
+                    {location.City}, {location.ZipCode}, {location.Address})")
                 .ToListAsync();
 
             return created.FirstOrDefault();
@@ -46,8 +45,7 @@ namespace Infrastructure.Repository
         {
             var updated = await _context.Locations
                 .FromSql($@"SELECT * FROM update_location(
-                    {location.Id}, {location.City}, {location.ZipCode}, {location.Address},
-                    {location.CreatedAt}, {location.UpdatedAt}, {location.DeletedAt}::timestamptz)")
+                    {location.Id}, {location.City}, {location.ZipCode}, {location.Address})")
                 .ToListAsync();
 
             return updated.FirstOrDefault();
