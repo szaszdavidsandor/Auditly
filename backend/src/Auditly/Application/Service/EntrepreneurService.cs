@@ -123,7 +123,8 @@ namespace Application.Services
 
         public async Task<EntrepreneurResponse?> CreateEntrepreneurAsync(CreateEntrepreneurRequest requestDto)
         {
-            if (string.IsNullOrWhiteSpace(requestDto.CompanyName)
+            if (requestDto is null ||
+                string.IsNullOrWhiteSpace(requestDto.CompanyName)
                 || string.IsNullOrWhiteSpace(requestDto.TaxNumber))
                 GlobalExceptionHandler.ThrowInvalidArgument();
 
@@ -194,8 +195,6 @@ namespace Application.Services
 
                 entrepreneur.CompanyName = requestDto.CompanyName;
             }
-
-            entrepreneur.UpdatedAt = DateTime.UtcNow;
 
             var updatedEntrepreneur = await _entrepreneurRepository.UpdateAsync(entrepreneur);
             if (updatedEntrepreneur is null)

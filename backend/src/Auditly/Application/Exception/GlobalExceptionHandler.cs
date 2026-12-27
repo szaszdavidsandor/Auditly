@@ -55,6 +55,12 @@ namespace Application.Exceptions
         }
 
         [DoesNotReturn]
+        public static ErrorResponse ThrowRegistrationNumberAlreadyExists()
+        {
+            throw new ErrorResponse(HttpStatusCode.Conflict, "The registration number already exists.");
+        }
+
+        [DoesNotReturn]
         public static ErrorResponse ThrowRecordAlreadyDeleted()
         {
             throw new ErrorResponse(HttpStatusCode.Conflict, "The record is already deleted.");

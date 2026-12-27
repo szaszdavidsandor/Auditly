@@ -17,6 +17,7 @@ namespace Application.Services
         private readonly IUserRepository _userRepository;
         private readonly IPasswordHasher _passwordHasher;
         private readonly IEntrepreneurService _entrepreneurService;
+        private readonly IAccountantService _accountantService;
         private readonly ITransactionManager _transactionManager;
         private readonly ILocationService _locationService;
 
@@ -24,12 +25,14 @@ namespace Application.Services
             IUserRepository userRepository,
             IPasswordHasher passwordHasher,
             IEntrepreneurService entrepreneurService,
+            IAccountantService accountantService,
             ITransactionManager transactionManager,
             ILocationService locationService)
         {
             _userRepository = userRepository;
             _passwordHasher = passwordHasher;
             _entrepreneurService = entrepreneurService;
+            _accountantService = accountantService;
             _transactionManager = transactionManager;
             _locationService = locationService;
         }
@@ -70,7 +73,8 @@ namespace Application.Services
 
         public async Task<UserResponse?> CreateUserAsync(CreateUserRequest requestDto, Role role)
         {
-            if (string.IsNullOrWhiteSpace(requestDto.FullName)
+            if (requestDto is null ||
+                string.IsNullOrWhiteSpace(requestDto.FullName)
                 || string.IsNullOrWhiteSpace(requestDto.Email)
                 || string.IsNullOrWhiteSpace(requestDto.Phone)
                 || string.IsNullOrWhiteSpace(requestDto.Password))
@@ -110,32 +114,11 @@ namespace Application.Services
                 requestDto.Password is null)
                 return null;
 
-            if (string.IsNullOrWhiteSpace(requestDto.FullName))
-            {
-                if (requestDto.FullName is not null)
-                {
-                    GlobalExceptionHandler.ThrowInvalidArgument();
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(requestDto.Email))
-            {
-                if (requestDto.Email is not null)
-                {
-                    GlobalExceptionHandler.ThrowInvalidArgument();
-                }
-            }
-
-            if (requestDto.Phone is not null && string.IsNullOrWhiteSpace(requestDto.Phone))
+            if ((requestDto.FullName is not null && string.IsNullOrWhiteSpace(requestDto.FullName)) ||
+                (requestDto.Email is not null && string.IsNullOrWhiteSpace(requestDto.Email)) ||
+                (requestDto.Phone is not null && string.IsNullOrWhiteSpace(requestDto.Phone)) ||
+                (requestDto.Password is not null && string.IsNullOrWhiteSpace(requestDto.Password)))
                 GlobalExceptionHandler.ThrowInvalidArgument();
-
-            if (string.IsNullOrWhiteSpace(requestDto.Password))
-            {
-                if (requestDto.Password is not null)
-                {
-                    GlobalExceptionHandler.ThrowInvalidArgument();
-                }
-            }
 
             var user = await _userRepository.GetByIdAsync(id);
             if (user is null)
@@ -143,45 +126,31 @@ namespace Application.Services
 
             if (requestDto.Email is not null && requestDto.Email != user.Email)
             {
-                var existingUser = await _userRepository.GetByEmailAsync(requestDto.Email);
-                if (existingUser is not null)
+                var existing = await _userRepository.GetByEmailAsync(requestDto.Email);
+                if (existing is not null)
                     GlobalExceptionHandler.ThrowEmailAlreadyExists();
-            }
 
-            bool isUpdated = false;
-
-            if (user.FullName != requestDto.FullName && requestDto.FullName is not null)
-            {
-                user.FullName = requestDto.FullName;
-                isUpdated = true;
-            }
-
-            if (user.Email != requestDto.Email && requestDto.Email is not null)
-            {
                 user.Email = requestDto.Email;
-                isUpdated = true;
             }
 
-            if (requestDto.Phone is not null && user.Phone != requestDto.Phone)
-            {
+            if (requestDto.FullName is not null && requestDto.FullName != user.FullName)
+                user.FullName = requestDto.FullName;
+
+            if (requestDto.Phone is not null && requestDto.Phone != user.Phone)
                 user.Phone = requestDto.Phone;
-                isUpdated = true;
-            }
 
             if (requestDto.Password is not null)
             {
-                var passwordResult = _passwordHasher.Hash(requestDto.Password);
-                if (user.PasswordHash != passwordResult.hash)
-                {
-                    user.PasswordHash = passwordResult.hash;
-                    user.PasswordSalt = passwordResult.salt;
-                    isUpdated = true;
-                }
+                var (hash, salt) = _passwordHasher.Hash(requestDto.Password);
+                user.PasswordHash = hash;
+                user.PasswordSalt = salt;
             }
 
-            await _userRepository.UpdateAsync(user);
+            var updatedUser = await _userRepository.UpdateAsync(user);
+            if (updatedUser is null)
+                GlobalExceptionHandler.ThrowInvalidOperation();
 
-            return ToResponse(user);
+            return ToResponse(updatedUser);
         }
 
         public async Task<bool> SoftDeleteUserAsync(int id)
@@ -205,24 +174,32 @@ namespace Application.Services
         {
             if(requestDto is null || requestDto.User is null ||
                 (requestDto.Entrepreneur is null && requestDto.Accountant is null) ||
-                (requestDto.Entrepreneur is not null && requestDto.Accountant is not null))
+                (requestDto.Entrepreneur is not null && requestDto.Accountant is not null) ||
+                (requestDto.Location is not null && requestDto.Entrepreneur is null) ||
+                (requestDto.Location is not null && requestDto.Entrepreneur?.LocationId is not null))
                 throw GlobalExceptionHandler.ThrowInvalidArgument();
 
             await _transactionManager.BeginAsync();
 
             try
             {
-                LocationResponse? location = null;
-
-                if (requestDto.LocationId is not null)
-                    location = await _locationService.GetLocationByIdAsync(requestDto.LocationId.Value);
-
                 if (requestDto.Entrepreneur is not null)
                 {
+                    LocationResponse? location = null;
+
+                    if (requestDto.Location is not null)
+                    {
+                        location = await _locationService.CreateLocationAsync(requestDto.Location);
+                        requestDto.Entrepreneur.LocationId = location?.Id;
+                    }
+                    else if (requestDto.Entrepreneur.LocationId is not null)
+                    {
+                        location = await _locationService.GetLocationByIdAsync(requestDto.Entrepreneur.LocationId.Value);
+                    }
+
                     var createdUser = await CreateUserAsync(requestDto.User, Role.Entrepreneur);
 
                     requestDto.Entrepreneur.UserId = createdUser.Id;
-                    requestDto.Entrepreneur.LocationId = location?.Id;
 
                     var createdEntrepreneur = await _entrepreneurService.CreateEntrepreneurAsync(requestDto.Entrepreneur);
 
@@ -241,15 +218,14 @@ namespace Application.Services
 
                     requestDto.Accountant.UserId = createdUser.Id;
 
-                    //var createdAccountant = await CreateAccountantAsync(requestDto.Accountant);
+                    var createdAccountant = await _accountantService.CreateAccountantAsync(requestDto.Accountant);
 
                     await _transactionManager.CommitAsync();
 
                     return new RegistrationResponse
                     {
                         User = createdUser,
-                        Location = location,
-                        //Accountant = createdAccountant
+                        Accountant = createdAccountant
                     };
                 }
                 else

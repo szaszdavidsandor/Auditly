@@ -5,6 +5,6 @@ namespace Application.DTO.Response
         public UserResponse User { get; set; } = null!;
         public LocationResponse? Location { get; set; }
         public EntrepreneurResponse? Entrepreneur { get; set; }
-        //public AccountantResponse? Accountant { get; set; }
+        public AccountantResponse? Accountant { get; set; }
     }
 }

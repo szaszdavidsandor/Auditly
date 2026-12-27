@@ -103,8 +103,6 @@ namespace Application.Services
             if (requestDto.Address is not null)
                 location.Address = requestDto.Address;
 
-            location.UpdatedAt = DateTime.UtcNow;
-
             var updatedLocation = await _locationRepository.UpdateAsync(location);
             if (updatedLocation is null)
                 GlobalExceptionHandler.ThrowInvalidOperation();
