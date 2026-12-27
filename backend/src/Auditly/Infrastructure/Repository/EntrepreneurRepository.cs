@@ -9,15 +9,10 @@ using System.Threading.Tasks;
 
 namespace Infrastructure.Repository
 {
-    public class EntrepreneurRepository : IEntrepreneurRepository
+    public class EntrepreneurRepository : RepositoryBase, IEntrepreneurRepository
     {
-        private readonly ConnectionDbContext _context;
-        //private readonly DbSet<Entrepreneur> _dbSet;
-
-        public EntrepreneurRepository(ConnectionDbContext context)
+        public EntrepreneurRepository(ConnectionDbContext context) : base(context)
         {
-            _context = context;
-            //_dbSet = _context.Set<Entrepreneur>();
         }
 
         public async Task<IEnumerable<Entrepreneur>> GetAllAsync()

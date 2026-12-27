@@ -9,13 +9,10 @@ using System.Threading.Tasks;
 
 namespace Infrastructure.Repository
 {
-    public class LocationRepository : ILocationRepository
+    public class LocationRepository : RepositoryBase, ILocationRepository
     {
-        private readonly ConnectionDbContext _context;
-
-        public LocationRepository(ConnectionDbContext context)
+        public LocationRepository(ConnectionDbContext context) : base(context)
         {
-            _context = context;
         }
 
         public async Task<IEnumerable<Location>> GetAllAsync()
