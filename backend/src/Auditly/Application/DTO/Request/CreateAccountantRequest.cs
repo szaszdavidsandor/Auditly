@@ -14,5 +14,7 @@ namespace Application.DTO.Request
         [Required]
         [MaxLength(14)]
         public string RegistrationNumber { get; set; }
+
+        public int? SpecializationId { get; set; }
     }
 }
