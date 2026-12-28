@@ -9,6 +9,8 @@ namespace Application.DTO.Request
 
         public CreateLocationRequest? Location { get; set; }
 
+        public CreateSpecializationRequest? Specialization { get; set; }
+
         public CreateEntrepreneurRequest? Entrepreneur { get; set; }
         public CreateAccountantRequest? Accountant { get; set; }
     }

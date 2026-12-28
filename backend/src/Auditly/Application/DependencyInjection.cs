@@ -12,6 +12,7 @@ namespace Application
             services.AddScoped<IEntrepreneurService, EntrepreneurService>();
             services.AddScoped<ILocationService, LocationService>();
             services.AddScoped<IAccountantService, AccountantService>();
+            services.AddScoped<ISpecializationService, SpecializationService>();
 
             return services;
         }

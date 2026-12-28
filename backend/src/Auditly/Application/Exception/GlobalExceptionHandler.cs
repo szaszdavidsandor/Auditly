@@ -61,6 +61,12 @@ namespace Application.Exceptions
         }
 
         [DoesNotReturn]
+        public static ErrorResponse ThrowSpecializationNameAlreadyExists()
+        {
+            throw new ErrorResponse(HttpStatusCode.Conflict, "The specialization name already exists.");
+        }
+
+        [DoesNotReturn]
         public static ErrorResponse ThrowRecordAlreadyDeleted()
         {
             throw new ErrorResponse(HttpStatusCode.Conflict, "The record is already deleted.");

@@ -20,6 +20,7 @@ namespace Application.Services
         private readonly IAccountantService _accountantService;
         private readonly ITransactionManager _transactionManager;
         private readonly ILocationService _locationService;
+        private readonly ISpecializationService _specializationService;
 
         public UserService(
             IUserRepository userRepository,
@@ -27,7 +28,8 @@ namespace Application.Services
             IEntrepreneurService entrepreneurService,
             IAccountantService accountantService,
             ITransactionManager transactionManager,
-            ILocationService locationService)
+            ILocationService locationService,
+            ISpecializationService specializationService)
         {
             _userRepository = userRepository;
             _passwordHasher = passwordHasher;
@@ -35,6 +37,7 @@ namespace Application.Services
             _accountantService = accountantService;
             _transactionManager = transactionManager;
             _locationService = locationService;
+            _specializationService = specializationService;
         }
 
         private static UserResponse ToResponse(User user)
@@ -83,7 +86,7 @@ namespace Application.Services
             var existingUser = await _userRepository.GetByEmailAsync(requestDto.Email);
             if (existingUser is not null)
                 GlobalExceptionHandler.ThrowEmailAlreadyExists();
-            
+
             var (hash, salt) = _passwordHasher.Hash(requestDto.Password);
 
             var user = new User
@@ -172,11 +175,13 @@ namespace Application.Services
 
         public async Task<RegistrationResponse> RegistrationAsync(RegistrationRequest requestDto)
         {
-            if(requestDto is null || requestDto.User is null ||
+            if (requestDto is null || requestDto.User is null ||
                 (requestDto.Entrepreneur is null && requestDto.Accountant is null) ||
                 (requestDto.Entrepreneur is not null && requestDto.Accountant is not null) ||
                 (requestDto.Location is not null && requestDto.Entrepreneur is null) ||
-                (requestDto.Location is not null && requestDto.Entrepreneur?.LocationId is not null))
+                (requestDto.Location is not null && requestDto.Entrepreneur?.LocationId is not null) ||
+                (requestDto.Specialization is not null && requestDto.Accountant is null) ||
+                (requestDto.Specialization is not null && requestDto.Accountant?.SpecializationId is not null))
                 throw GlobalExceptionHandler.ThrowInvalidArgument();
 
             await _transactionManager.BeginAsync();
@@ -214,6 +219,18 @@ namespace Application.Services
                 }
                 else if (requestDto.Accountant is not null)
                 {
+                    SpecializationResponse? specialization = null;
+
+                    if (requestDto.Specialization is not null)
+                    {
+                        specialization = await _specializationService.CreateSpecializationAsync(requestDto.Specialization);
+                        requestDto.Accountant.SpecializationId = specialization?.Id;
+                    }
+                    else if (requestDto.Accountant.SpecializationId is not null)
+                    {
+                        specialization = await _specializationService.GetSpecializationByIdAsync(requestDto.Accountant.SpecializationId.Value);
+                    }
+
                     var createdUser = await CreateUserAsync(requestDto.User, Role.Accountant);
 
                     requestDto.Accountant.UserId = createdUser.Id;
@@ -225,6 +242,7 @@ namespace Application.Services
                     return new RegistrationResponse
                     {
                         User = createdUser,
+                        Specialization = specialization,
                         Accountant = createdAccountant
                     };
                 }
