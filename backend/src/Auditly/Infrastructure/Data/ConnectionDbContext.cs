@@ -91,12 +91,20 @@ namespace Infrastructure.Data
             });
 
             // ==========================================
-            // 6. Accountant unique kulcsok
+            // 7. Accountant unique kulcsok
             // ==========================================
             modelBuilder.Entity<Accountant>(entity =>
             {
                 entity.HasIndex(e => e.RegistrationNumber).IsUnique();
 
+            });
+
+            // ==========================================
+            // 8. Specialization unique kulcsok
+            // ==========================================
+            modelBuilder.Entity<Specialization>(entity =>
+            {
+                entity.HasIndex(s => s.Name).IsUnique();
             });
 
 
