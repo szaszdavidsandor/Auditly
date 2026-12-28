@@ -304,6 +304,38 @@ namespace Tests.Test
         }
 
         [Fact]
+        public async Task UpdateAsync_WithZipCodeFieldUpdate_ReturnsUpdatedLocation()
+        {
+            //  Arrange
+            Location existingLocation = CreateLocation(1, "Budapest", "1011", "Fo utca 1.");
+
+            Location location = new Location
+            {
+                Id = 1,
+                ZipCode = "4025"
+            };
+
+            var rows = new List<Location> { existingLocation };
+            IAsyncEnumerator<Location> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
+
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
+
+            var locationRepository = new LocationRepository(context);
+
+            //  Act
+            var result = await locationRepository.UpdateAsync(location);
+
+            //  Assert
+            Assert.Equal("update_location()", CalledFunctionName(fromSqlProvider));
+
+            Assert.NotNull(result);
+
+            Assert.NotSame(location, result);
+
+            AssertResponseMatches(existingLocation, result);
+        }
+
+        [Fact]
         public async Task UpdateAsync_WithAddressFieldUpdate_ReturnsUpdatedLocation()
         {
             //  Arrange
