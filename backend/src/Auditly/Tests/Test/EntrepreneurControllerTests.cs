@@ -174,9 +174,9 @@ namespace Tests.Test
             // Arrange
             var controller = new EntrepreneurController(entrepreneurService);
 
-            var requestDto = new CreateEntrepreneurRequest { UserId = 10, CompanyName = "Company One", TaxNumber = "12345678-1-42" };
+            var requestDto = new CreateEntrepreneurRequest { UserId = 10, CompanyName = "Company One", TaxNumber = "12345678-1-42", LocationId = 1 };
 
-            var createdEntrepreneur = CreateEntrepreneurResponse(id: 1, userId: 10, companyName: "Company One");
+            var createdEntrepreneur = CreateEntrepreneurResponse(id: 1, userId: 10, companyName: "Company One", locationId: requestDto.LocationId);
 
             entrepreneurService.CreateEntrepreneurAsync(requestDto).Returns(createdEntrepreneur);
 
@@ -192,6 +192,34 @@ namespace Tests.Test
             var actual = Assert.IsType<EntrepreneurResponse>(createdResult.Value);
             Assert.Same(createdEntrepreneur, actual);
             AssertResponseMatches(createdEntrepreneur, actual);
+            Assert.Equal(requestDto.LocationId, actual.LocationId);
+        }
+
+        [Fact]
+        public async Task CreateEntrepreneur_WithoutLocationId_ReturnsCreatedWithEntrepreneurResponseWithNullLocationId()
+        {
+            // Arrange
+            var controller = new EntrepreneurController(entrepreneurService);
+
+            var requestDto = new CreateEntrepreneurRequest { UserId = 10, CompanyName = "Company One", TaxNumber = "12345678-1-42", LocationId = null };
+
+            var createdEntrepreneur = CreateEntrepreneurResponse(id: 1, userId: 10, companyName: "Company One", locationId: null);
+
+            entrepreneurService.CreateEntrepreneurAsync(requestDto).Returns(createdEntrepreneur);
+
+            // Act
+            var result = await controller.CreateEntrepreneur(requestDto);
+
+            // Assert
+            await entrepreneurService.Received(1).CreateEntrepreneurAsync(requestDto);
+
+            var createdResult = Assert.IsAssignableFrom<ObjectResult>(result.Result);
+            Assert.Equal(201, createdResult.StatusCode);
+
+            var actual = Assert.IsType<EntrepreneurResponse>(createdResult.Value);
+            Assert.Same(createdEntrepreneur, actual);
+            AssertResponseMatches(createdEntrepreneur, actual);
+            Assert.Null(actual.LocationId);
         }
 
         [Fact]
@@ -221,7 +249,7 @@ namespace Tests.Test
 
             var requestDto = new UpdateEntrepreneurRequest { CompanyName = "New Company", TaxNumber = "87654321-1-42" };
 
-            var updatedEntrepreneur = CreateEntrepreneurResponse(id: entrepreneurId, userId: 10, companyName: "New Company");
+            var updatedEntrepreneur = CreateEntrepreneurResponse(id: entrepreneurId, userId: 10, companyName: "New Company", locationId: 1);
 
             entrepreneurService.UpdateEntrepreneurAsync(entrepreneurId, requestDto).Returns(updatedEntrepreneur);
 
