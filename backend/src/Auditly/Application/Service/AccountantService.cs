@@ -30,7 +30,6 @@ namespace Application.Services
                 Id = accountant.Id,
                 UserId = accountant.UserId,
                 CompanyName = accountant.CompanyName,
-                RegistrationNumber = accountant.RegistrationNumber,
                 SpecializationId = accountant.SpecializationId,
                 CreatedAt = accountant.CreatedAt,
                 UpdatedAt = accountant.UpdatedAt,

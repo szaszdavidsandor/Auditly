@@ -4,6 +4,7 @@ using Application.Exceptions;
 using Application.Services;
 using Domain.Interface;
 using Domain.Model;
+using Infrastructure.Repository;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
@@ -17,7 +18,7 @@ namespace Tests.Test
         private IEntrepreneurRepository entrepreneurRepository = Substitute.For<IEntrepreneurRepository>();
         private IUserRepository userRepository = Substitute.For<IUserRepository>();
 
-        private static Entrepreneur CreateEntrepreneur(int id = 1, int userId = 1, string companyName = "testcompany", string taxNumber = ValidTaxNumber)
+        private static Entrepreneur CreateEntrepreneur(int id = 1, int userId = 1, string companyName = "testcompany", string taxNumber = ValidTaxNumber, int? locationId = null)
         {
             return new Entrepreneur
             {
@@ -25,7 +26,7 @@ namespace Tests.Test
                 UserId = userId,
                 CompanyName = companyName,
                 TaxNumber = taxNumber,
-                LocationId = null,
+                LocationId = locationId,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -51,8 +52,8 @@ namespace Tests.Test
 
             var entrepreneurs = new List<Entrepreneur>
             {
-                CreateEntrepreneur(1, 1, "company1", ValidTaxNumber),
-                CreateEntrepreneur(2, 2, "company2", OtherValidTaxNumber)
+                CreateEntrepreneur(1, 1, "company1", ValidTaxNumber, 1),
+                CreateEntrepreneur(2, 2, "company2", OtherValidTaxNumber, 2)
             };
 
             entrepreneurRepository.GetAllAsync().Returns(entrepreneurs);
@@ -112,7 +113,7 @@ namespace Tests.Test
             // Arrange
             var entrepreneurService = new EntrepreneurService(entrepreneurRepository, userRepository);
 
-            var entrepreneur = CreateEntrepreneur();
+            var entrepreneur = CreateEntrepreneur(locationId: 1);
 
             int entrepreneurId = 1;
 
@@ -244,10 +245,11 @@ namespace Tests.Test
             {
                 UserId = 1,
                 CompanyName = "testcompany",
-                TaxNumber = ValidTaxNumber
+                TaxNumber = ValidTaxNumber,
+                LocationId = 1
             };
 
-            var createdEntrepreneur = CreateEntrepreneur(1, requestDto.UserId, requestDto.CompanyName, requestDto.TaxNumber);
+            var createdEntrepreneur = CreateEntrepreneur(1, requestDto.UserId, requestDto.CompanyName, requestDto.TaxNumber, requestDto.LocationId);
 
             entrepreneurRepository.GetByTaxNumberAsync(requestDto.TaxNumber).Returns((Entrepreneur?)null);
             userRepository.GetByIdAsync(requestDto.UserId).Returns(new User { Id = requestDto.UserId });
@@ -266,6 +268,36 @@ namespace Tests.Test
             await entrepreneurRepository.Received(1).AddAsync(Arg.Any<Entrepreneur>());
 
             AssertResponseMatches(createdEntrepreneur, result);
+        }
+
+        [Fact]
+        public async Task CreateEntrepreneurAsync_WithoutLocationId_ReturnsEntrepreneurResponseWithNullLocationId()
+        {
+            // Arrange
+            var entrepreneurService = new EntrepreneurService(entrepreneurRepository, userRepository);
+
+            var requestDto = new CreateEntrepreneurRequest
+            {
+                UserId = 1,
+                CompanyName = "testcompany",
+                TaxNumber = ValidTaxNumber,
+                LocationId = null
+            };
+
+            var createdEntrepreneur = CreateEntrepreneur(1, requestDto.UserId, requestDto.CompanyName, requestDto.TaxNumber);
+
+            entrepreneurRepository.GetByTaxNumberAsync(requestDto.TaxNumber).Returns((Entrepreneur?)null);
+            userRepository.GetByIdAsync(requestDto.UserId).Returns(new User { Id = requestDto.UserId });
+            entrepreneurRepository.AddAsync(Arg.Any<Entrepreneur>()).Returns(createdEntrepreneur);
+
+            // Act
+            var result = await entrepreneurService.CreateEntrepreneurAsync(requestDto);
+
+            // Assert
+            await entrepreneurRepository.Received(1).AddAsync(Arg.Is<Entrepreneur>(e => e.LocationId == null));
+
+            AssertResponseMatches(createdEntrepreneur, result);
+            Assert.Null(result.LocationId);
         }
 
         public static TheoryData<CreateEntrepreneurRequest> InvalidCreateEntrepreneurRequests = new TheoryData<CreateEntrepreneurRequest>
@@ -467,7 +499,7 @@ namespace Tests.Test
             var entrepreneurService = new EntrepreneurService(entrepreneurRepository, userRepository);
 
             int id = 1;
-            var existing = CreateEntrepreneur(id, 1, "oldcompany", ValidTaxNumber);
+            var existing = CreateEntrepreneur(id, 1, "oldcompany", ValidTaxNumber, 1);
 
             var requestDto = new UpdateEntrepreneurRequest
             {
@@ -493,6 +525,7 @@ namespace Tests.Test
             Assert.IsType<EntrepreneurResponse>(result);
             Assert.Equal(id, result.Id);
             Assert.Equal(requestDto.CompanyName, result.CompanyName);
+            Assert.Equal(existing.LocationId, result.LocationId);
         }
 
         [Fact]
@@ -809,6 +842,30 @@ namespace Tests.Test
 
             // Assert
             await entrepreneurRepository.DidNotReceive().GetByIdAsync(Arg.Any<int>());
+
+            await entrepreneurRepository.DidNotReceive().SoftDeleteAsync(Arg.Any<int>());
+
+            Assert.Equal(expected.StatusCode, exception.StatusCode);
+            Assert.Equal(expected.Message, exception.Message);
+        }
+
+        [Fact]
+        public async Task SoftDeleteEntrepreneurAsync_WhenEntrepreneurNotFound_ThrowsNotFound()
+        {
+            // Arrange
+            var entrepreneurService = new EntrepreneurService(entrepreneurRepository, userRepository);
+
+            int id = 99;
+
+            entrepreneurRepository.GetByIdAsync(id).Returns((Entrepreneur?)null);
+
+            // Act
+            var exception = await Assert.ThrowsAsync<ErrorResponse>(() => entrepreneurService.SoftDeleteEntrepreneurAsync(id));
+
+            var expected = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowNotFound());
+
+            // Assert
+            await entrepreneurRepository.Received(1).GetByIdAsync(id);
 
             await entrepreneurRepository.DidNotReceive().SoftDeleteAsync(Arg.Any<int>());
 
