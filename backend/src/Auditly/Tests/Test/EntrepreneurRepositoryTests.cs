@@ -14,7 +14,8 @@ namespace Tests.Test
         private static Entrepreneur CreateEntrepreneur(
             int id = 1, 
             string companyName = "Test Kft.", 
-            string taxNumber = "12345678-1-42")
+            string taxNumber = "12345678-1-42",
+            int? locationId = null)
         {
             return new Entrepreneur
             {
@@ -22,7 +23,7 @@ namespace Tests.Test
                 UserId = id,
                 CompanyName = companyName,
                 TaxNumber = taxNumber,
-                LocationId = null,
+                LocationId = locationId,
                 Location = null,
                 IsDeleted = false,
                 CreatedAt = DateTime.UtcNow,
@@ -47,8 +48,8 @@ namespace Tests.Test
         public async Task GetAllAsync_ReturnsListOfEntrepreneurs()
         {
             //  Arrange
-            Entrepreneur entrepreneur = CreateEntrepreneur(1, "Test Kft.", "12345678-1-42");
-            Entrepreneur entrepreneur2 = CreateEntrepreneur(2, "Test2 Bt.", "87654321-2-13");
+            Entrepreneur entrepreneur = CreateEntrepreneur(1, "Test Kft.", "12345678-1-42", 1);
+            Entrepreneur entrepreneur2 = CreateEntrepreneur(2, "Test2 Bt.", "87654321-2-13", 2);
 
             var entrepreneurs = new List<Entrepreneur> { entrepreneur, entrepreneur2 };
 
@@ -300,7 +301,8 @@ namespace Tests.Test
             {
                 UserId = 1,
                 CompanyName = "Test Kft.",
-                TaxNumber = "12345678-1-42"
+                TaxNumber = "12345678-1-42",
+                LocationId = 1
             };
 
             Entrepreneur createdEntrepreneur = new Entrepreneur
@@ -308,7 +310,8 @@ namespace Tests.Test
                 Id = entrepreneur.Id,
                 UserId = entrepreneur.UserId,
                 CompanyName = entrepreneur.CompanyName,
-                TaxNumber = entrepreneur.TaxNumber
+                TaxNumber = entrepreneur.TaxNumber,
+                LocationId = entrepreneur.LocationId
             };
 
             var rows = new List<Entrepreneur> { createdEntrepreneur };
@@ -333,6 +336,7 @@ namespace Tests.Test
             Assert.Equal(entrepreneur.UserId, result.UserId);
             Assert.Equal(entrepreneur.CompanyName, result.CompanyName);
             Assert.Equal(entrepreneur.TaxNumber, result.TaxNumber);
+            Assert.Equal(entrepreneur.LocationId, result.LocationId);
         }
 
         [Fact]
@@ -363,9 +367,9 @@ namespace Tests.Test
         public async Task UpdateAsync_WithValidEntrepreneur_ReturnsEntrepreneur()
         {
             //  Arrange
-            Entrepreneur existingEntrepreneur = CreateEntrepreneur(1, "Old Kft.", "12345678-1-42");
+            Entrepreneur existingEntrepreneur = CreateEntrepreneur(1, "Old Kft.", "12345678-1-42", 1);
 
-            Entrepreneur entrepreneur = CreateEntrepreneur(1, "New Kft.", "87654321-2-13");
+            Entrepreneur entrepreneur = CreateEntrepreneur(1, "New Kft.", "87654321-2-13", 2);
 
             var rows = new List<Entrepreneur> { existingEntrepreneur };
             IAsyncEnumerator<Entrepreneur> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
@@ -425,6 +429,38 @@ namespace Tests.Test
             {
                 Id = 1,
                 TaxNumber = "87654321-2-13"
+            };
+
+            var rows = new List<Entrepreneur> { existingEntrepreneur };
+            IAsyncEnumerator<Entrepreneur> rowEnumerator = rows.ToAsyncEnumerable().GetAsyncEnumerator();
+
+            dbSetRows.GetAsyncEnumerator().Returns(rowEnumerator);
+
+            var entrepreneurRepository = new EntrepreneurRepository(context);
+
+            //  Act
+            var result = await entrepreneurRepository.UpdateAsync(entrepreneur);
+
+            //  Assert
+            Assert.Equal("update_entrepreneur()", CalledFunctionName(fromSqlProvider));
+
+            Assert.NotNull(result);
+
+            Assert.NotSame(entrepreneur, result);
+
+            AssertResponseMatches(existingEntrepreneur, result);
+        }
+
+        [Fact]
+        public async Task UpdateAsync_WithLocationFieldUpdate_ReturnsUpdatedEntrepreneur()
+        {
+            //  Arrange
+            Entrepreneur existingEntrepreneur = CreateEntrepreneur(1, "Old Kft.", "12345678-1-42", 1);
+
+            Entrepreneur entrepreneur = new Entrepreneur
+            {
+                Id = 1,
+                LocationId = 2
             };
 
             var rows = new List<Entrepreneur> { existingEntrepreneur };
