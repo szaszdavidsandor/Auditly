@@ -16,6 +16,7 @@ namespace Infrastructure.Data
         public DbSet<Accountant> Accountants { get; set; } = null!;
         public DbSet<Location> Locations { get; set; } = null!;
         public DbSet<Specialization> Specializations { get; set; } = null!;
+        public DbSet<TaxationFormat> TaxationFormats { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -107,7 +108,24 @@ namespace Infrastructure.Data
                 entity.HasIndex(s => s.Name).IsUnique();
             });
 
+            // ==========================================
+            // 9. TAXATION_FORMAT <-> ENTREPRENEUR (1:N kapcsolat)
+            // ==========================================
+            modelBuilder.Entity<Entrepreneur>(entity =>
+            {
+                entity.HasOne(e => e.TaxationFormat)
+                      .WithMany(t => t.Entrepreneurs)
+                      .HasForeignKey(e => e.TaxationFormatId)
+                      .OnDelete(DeleteBehavior.SetNull);
+            });
 
+            // ==========================================
+            // 10. TaxationFormat unique kulcsok
+            // ==========================================
+            modelBuilder.Entity<TaxationFormat>(entity =>
+            {
+                entity.HasIndex(t => t.Name).IsUnique();
+            });
 
             modelBuilder.Entity<RefreshToken>(entity =>
             {
