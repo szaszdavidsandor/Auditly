@@ -44,6 +44,7 @@ namespace Infrastructure
             services.AddScoped<ILocationRepository, LocationRepository>();
             services.AddScoped<IAccountantRepository, AccountantRepository>();
             services.AddScoped<ISpecializationRepository, SpecializationRepository>();
+            services.AddScoped<ITaxationFormatRepository, TaxationFormatRepository>();
 
             services.AddScoped<IPasswordHasher, PasswordHasher>();
             services.AddScoped<ITransactionManager, TransactionManager>();
