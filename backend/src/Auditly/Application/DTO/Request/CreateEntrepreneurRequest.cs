@@ -16,5 +16,7 @@ namespace Application.DTO.Request
         public string TaxNumber { get; set; }
 
         public int? LocationId { get; set; }
+
+        public int? TaxationFormatId { get; set; }
     }
 }

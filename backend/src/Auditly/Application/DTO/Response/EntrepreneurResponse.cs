@@ -7,5 +7,7 @@ namespace Application.DTO.Response
         public string CompanyName { get; set; } = string.Empty;
 
         public int? LocationId { get; set; }
+
+        public int? TaxationFormatId { get; set; }
     }
 }

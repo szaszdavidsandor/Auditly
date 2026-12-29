@@ -21,6 +21,7 @@ namespace Application.Services
         private readonly ITransactionManager _transactionManager;
         private readonly ILocationService _locationService;
         private readonly ISpecializationService _specializationService;
+        private readonly ITaxationFormatService _taxationFormatService;
 
         public UserService(
             IUserRepository userRepository,
@@ -29,7 +30,8 @@ namespace Application.Services
             IAccountantService accountantService,
             ITransactionManager transactionManager,
             ILocationService locationService,
-            ISpecializationService specializationService)
+            ISpecializationService specializationService,
+            ITaxationFormatService taxationFormatService)
         {
             _userRepository = userRepository;
             _passwordHasher = passwordHasher;
@@ -38,6 +40,7 @@ namespace Application.Services
             _transactionManager = transactionManager;
             _locationService = locationService;
             _specializationService = specializationService;
+            _taxationFormatService = taxationFormatService;
         }
 
         private static UserResponse ToResponse(User user)
@@ -180,6 +183,8 @@ namespace Application.Services
                 (requestDto.Entrepreneur is not null && requestDto.Accountant is not null) ||
                 (requestDto.Location is not null && requestDto.Entrepreneur is null) ||
                 (requestDto.Location is not null && requestDto.Entrepreneur?.LocationId is not null) ||
+                (requestDto.TaxationFormat is not null && requestDto.Entrepreneur is null) ||
+                (requestDto.TaxationFormat is not null && requestDto.Entrepreneur?.TaxationFormatId is not null) ||
                 (requestDto.Specialization is not null && requestDto.Accountant is null) ||
                 (requestDto.Specialization is not null && requestDto.Accountant?.SpecializationId is not null))
                 throw GlobalExceptionHandler.ThrowInvalidArgument();
@@ -202,6 +207,18 @@ namespace Application.Services
                         location = await _locationService.GetLocationByIdAsync(requestDto.Entrepreneur.LocationId.Value);
                     }
 
+                    TaxationFormatResponse? taxationFormat = null;
+
+                    if (requestDto.TaxationFormat is not null)
+                    {
+                        taxationFormat = await _taxationFormatService.CreateTaxationFormatAsync(requestDto.TaxationFormat);
+                        requestDto.Entrepreneur.TaxationFormatId = taxationFormat?.Id;
+                    }
+                    else if (requestDto.Entrepreneur.TaxationFormatId is not null)
+                    {
+                        taxationFormat = await _taxationFormatService.GetTaxationFormatByIdAsync(requestDto.Entrepreneur.TaxationFormatId.Value);
+                    }
+
                     var createdUser = await CreateUserAsync(requestDto.User, Role.Entrepreneur);
 
                     requestDto.Entrepreneur.UserId = createdUser.Id;
@@ -214,6 +231,7 @@ namespace Application.Services
                     {
                         User = createdUser,
                         Location = location,
+                        TaxationFormat = taxationFormat,
                         Entrepreneur = createdEntrepreneur
                     };
                 }

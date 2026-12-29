@@ -67,6 +67,12 @@ namespace Application.Exceptions
         }
 
         [DoesNotReturn]
+        public static ErrorResponse ThrowTaxationFormatNameAlreadyExists()
+        {
+            throw new ErrorResponse(HttpStatusCode.Conflict, "The taxation format name already exists.");
+        }
+
+        [DoesNotReturn]
         public static ErrorResponse ThrowRecordAlreadyDeleted()
         {
             throw new ErrorResponse(HttpStatusCode.Conflict, "The record is already deleted.");

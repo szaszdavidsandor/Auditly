@@ -31,6 +31,7 @@ namespace Application.Services
                 UserId = entrepreneur.UserId,
                 CompanyName = entrepreneur.CompanyName,
                 LocationId = entrepreneur.LocationId,
+                TaxationFormatId = entrepreneur.TaxationFormatId,
                 CreatedAt = entrepreneur.CreatedAt,
                 UpdatedAt = entrepreneur.UpdatedAt,
             };
@@ -149,6 +150,7 @@ namespace Application.Services
                 CompanyName = requestDto.CompanyName,
                 TaxNumber = requestDto.TaxNumber,
                 LocationId = requestDto.LocationId,
+                TaxationFormatId = requestDto.TaxationFormatId,
             };
 
             var createdEntrepreneur = await _entrepreneurRepository.AddAsync(entrepreneur);
