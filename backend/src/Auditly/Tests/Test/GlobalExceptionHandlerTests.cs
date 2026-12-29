@@ -95,6 +95,39 @@ namespace Tests.Test
         }
 
         [Fact]
+        public void ThrowRegistrationNumberAlreadyExists_Always_ThrowsConflict()
+        {
+            // Act
+            var exception = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowRegistrationNumberAlreadyExists());
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Conflict, exception.StatusCode);
+            Assert.Equal("The registration number already exists.", exception.Message);
+        }
+
+        [Fact]
+        public void ThrowSpecializationNameAlreadyExists_Always_ThrowsConflict()
+        {
+            // Act
+            var exception = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowSpecializationNameAlreadyExists());
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Conflict, exception.StatusCode);
+            Assert.Equal("The specialization name already exists.", exception.Message);
+        }
+
+        [Fact]
+        public void ThrowTaxationFormatNameAlreadyExists_Always_ThrowsConflict()
+        {
+            // Act
+            var exception = Assert.Throws<ErrorResponse>(() => GlobalExceptionHandler.ThrowTaxationFormatNameAlreadyExists());
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Conflict, exception.StatusCode);
+            Assert.Equal("The taxation format name already exists.", exception.Message);
+        }
+
+        [Fact]
         public void ThrowRecordAlreadyDeleted_Always_ThrowsConflict()
         {
             // Act
