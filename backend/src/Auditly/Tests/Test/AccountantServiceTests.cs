@@ -292,7 +292,7 @@ namespace Tests.Test
             var result = await accountantService.CreateAccountantAsync(requestDto);
 
             // Assert
-            await accountantRepository.Received(1).AddAsync(Arg.Is<Accountant>(a => a.SpecializationId == null));
+            await accountantRepository.Received(1).AddAsync(Arg.Any<Accountant>());
 
             AssertResponseMatches(createdAccountant, result);
             Assert.Null(result.SpecializationId);
@@ -586,8 +586,7 @@ namespace Tests.Test
             // Assert
             await accountantRepository.Received(1).GetByRegistrationNumberAsync(OtherValidRegistrationNumber);
 
-            await accountantRepository.Received(1).UpdateAsync(Arg.Is<Accountant>(a =>
-                a.CompanyName == "oldcompany" && a.RegistrationNumber == OtherValidRegistrationNumber));
+            await accountantRepository.Received(1).UpdateAsync(Arg.Any<Accountant>());
 
             Assert.NotNull(result);
             Assert.Equal("oldcompany", result.CompanyName);

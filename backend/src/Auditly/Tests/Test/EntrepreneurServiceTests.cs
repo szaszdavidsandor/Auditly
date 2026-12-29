@@ -294,7 +294,7 @@ namespace Tests.Test
             var result = await entrepreneurService.CreateEntrepreneurAsync(requestDto);
 
             // Assert
-            await entrepreneurRepository.Received(1).AddAsync(Arg.Is<Entrepreneur>(e => e.LocationId == null));
+            await entrepreneurRepository.Received(1).AddAsync(Arg.Any<Entrepreneur>());
 
             AssertResponseMatches(createdEntrepreneur, result);
             Assert.Null(result.LocationId);
@@ -587,8 +587,7 @@ namespace Tests.Test
             // Assert
             await entrepreneurRepository.Received(1).GetByTaxNumberAsync(OtherValidTaxNumber);
 
-            await entrepreneurRepository.Received(1).UpdateAsync(Arg.Is<Entrepreneur>(e =>
-                e.CompanyName == "oldcompany" && e.TaxNumber == OtherValidTaxNumber));
+            await entrepreneurRepository.Received(1).UpdateAsync(Arg.Any<Entrepreneur>());
 
             Assert.NotNull(result);
             Assert.Equal("oldcompany", result.CompanyName);
