@@ -1,16 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
+using Domain.Enum;
 
 namespace Domain.Model
 {
-    public enum TokenType
-    {
-        EmailVerification = 1,
-        PasswordReset = 2,
-        AccountInvitation = 3
-    }
-
     public class VerificationToken
     {
         public int Id { get; set; }
