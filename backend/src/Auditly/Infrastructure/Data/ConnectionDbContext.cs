@@ -17,6 +17,7 @@ namespace Infrastructure.Data
         public DbSet<Location> Locations { get; set; } = null!;
         public DbSet<Specialization> Specializations { get; set; } = null!;
         public DbSet<TaxationFormat> TaxationFormats { get; set; } = null!;
+        public DbSet<VerificationToken> VerificationTokens { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
