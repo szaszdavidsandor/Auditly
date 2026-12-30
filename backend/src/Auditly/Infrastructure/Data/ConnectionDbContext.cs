@@ -1,4 +1,4 @@
-﻿using Domain.Model;
+using Domain.Model;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Principal;
 
@@ -10,7 +10,7 @@ namespace Infrastructure.Data
         {
         }
 
-        
+
         public DbSet<User> Users { get; set; } = null!;
         public DbSet<Entrepreneur> Entrepreneurs { get; set; } = null!;
         public DbSet<Accountant> Accountants { get; set; } = null!;
@@ -76,6 +76,11 @@ namespace Infrastructure.Data
             modelBuilder.Entity<User>(entity =>
             {
                 entity.HasIndex(u => u.Email).IsUnique();
+
+                // A Role enum szövegként (pl. "Entrepreneur") tárolódik az adatbázisban
+                entity.Property(u => u.Role)
+                      .HasConversion<string>()
+                      .HasMaxLength(20);
             });
 
             // ==========================================
@@ -137,6 +142,11 @@ namespace Infrastructure.Data
                       .WithMany()
                       .HasForeignKey(vt => vt.UserId)
                       .OnDelete(DeleteBehavior.Cascade);
+
+                // A TokenType enum szövegként (pl. "PasswordReset") tárolódik az adatbázisban
+                entity.Property(vt => vt.Type)
+                      .HasConversion<string>()
+                      .HasMaxLength(30);
             });
 
         }
