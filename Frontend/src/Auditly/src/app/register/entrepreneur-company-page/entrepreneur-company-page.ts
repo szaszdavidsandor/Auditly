@@ -10,13 +10,13 @@ import { RegistrationState } from '../services/registration-state.service';
 import {
   formatTaxNumber,
   required,
-  validateAddress,
   validateTaxNumber,
+  validateZipCode,
 } from '../validators/registration.validators';
 
-type Field = 'tax' | 'name' | 'address';
+type Field = 'tax' | 'name' | 'zip' | 'city' | 'address';
 
-const FIELD_ORDER: readonly Field[] = ['tax', 'name', 'address'];
+const FIELD_ORDER: readonly Field[] = ['tax', 'name', 'zip', 'city', 'address'];
 
 @Component({
   selector: 'app-entrepreneur-company-page',
@@ -44,7 +44,9 @@ export class EntrepreneurCompanyPage {
   private readonly errors = computed<Record<Field, string | null>>(() => ({
     tax: validateTaxNumber(this.company.taxNumber()),
     name: required(this.company.name(), 'Add meg a cégnevet vagy a vállalkozó nevét.'),
-    address: validateAddress(this.company.address()),
+    zip: validateZipCode(this.company.zipCode()),
+    city: required(this.company.city(), 'Add meg a települést.'),
+    address: required(this.company.address(), 'Add meg az utcát és a házszámot.'),
   }));
 
   protected error(field: Field): string | null {

@@ -1,3 +1,18 @@
+.form__cols > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.form__cols > .form__col--zip {
+  flex: 0 0 38%;
+}
+
+@media (max-width: 575.98px) {
+  .form__cols > .form__col--zip {
+    flex-basis: auto;
+  }
+}
+
 .company-card {
   min-height: 520px;
 }

@@ -1,6 +1,6 @@
 const TAX_NUMBER_PATTERN = /^(\d{8})-?([1-5])-?(\d{2})$/;
 const TAX_CHECK_WEIGHTS = [9, 7, 3, 1, 9, 7, 3];
-const ADDRESS_PATTERN = /^\d{4}\s+\S+/;
+const ZIP_CODE_PATTERN = /^\d{4}$/;
 const PHONE_PATTERN = /^\+?[\d\s/-]+$/;
 
 export function required(value: string, message: string): string | null {
@@ -24,9 +24,9 @@ export function formatTaxNumber(value: string): string {
   return match ? `${match[1]}-${match[2]}-${match[3]}` : value.trim();
 }
 
-export function validateAddress(value: string): string | null {
-  if (!value.trim()) return 'Add meg a székhely címét.';
-  return ADDRESS_PATTERN.test(value.trim()) ? null : 'Kezdd az irányítószámmal (pl. 7621 Pécs, Kossuth Lajos utca 12.).';
+export function validateZipCode(value: string): string | null {
+  if (!value.trim()) return 'Add meg az irányítószámot.';
+  return ZIP_CODE_PATTERN.test(value.trim()) ? null : 'Az irányítószám 4 számjegyből áll (pl. 7621).';
 }
 
 export function validatePhone(value: string): string | null {

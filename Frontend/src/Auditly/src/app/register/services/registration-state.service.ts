@@ -10,6 +10,8 @@ export class RegistrationState {
     taxNumber: signal(''),
     name: signal(''),
     taxForm: signal(''),
+    zipCode: signal(''),
+    city: signal(''),
     address: signal(''),
   };
 
