@@ -11,11 +11,12 @@ import { RegisterRequest, UserRole } from '../../login/models/auth.models';
 import { validateEmail, validatePassword } from '../../login/validators/login.validators';
 import { REGISTRATION_STEP_ROUTES } from '../models/registration.models';
 import { RegistrationState } from '../services/registration-state.service';
+import { validatePhone } from '../validators/registration.validators';
 import { Icon } from '../../shared/icon/icon';
 
-type Field = 'name' | 'email' | 'password' | 'confirm' | 'terms';
+type Field = 'name' | 'email' | 'phone' | 'password' | 'confirm' | 'terms';
 
-const FIELD_ORDER: readonly Field[] = ['name', 'email', 'password', 'confirm', 'terms'];
+const FIELD_ORDER: readonly Field[] = ['name', 'email', 'phone', 'password', 'confirm', 'terms'];
 
 @Component({
   selector: 'app-register-page',
@@ -45,6 +46,7 @@ export class RegisterPageComponent {
   protected readonly role = signal<UserRole>(this.saved?.role ?? 'accountant');
   protected readonly name = signal(this.saved?.name ?? '');
   protected readonly email = signal(this.saved?.email ?? '');
+  protected readonly phone = signal(this.saved?.phone ?? '');
   protected readonly password = signal(this.saved?.password ?? '');
   protected readonly passwordConfirm = signal(this.saved?.password ?? '');
   protected readonly termsAccepted = signal(this.saved?.termsAccepted ?? false);
@@ -55,6 +57,7 @@ export class RegisterPageComponent {
   private readonly errors = computed<Record<Field, string | null>>(() => ({
     name: this.name().trim() ? null : 'Add meg a neved vagy a cégneved.',
     email: validateEmail(this.email()),
+    phone: validatePhone(this.phone()),
     password: validatePassword(this.password()),
     confirm: !this.passwordConfirm()
       ? 'Erősítsd meg a jelszavad.'
@@ -68,6 +71,7 @@ export class RegisterPageComponent {
     role: this.role(),
     name: this.name().trim(),
     email: this.email().trim(),
+    phone: this.phone().trim(),
     password: this.password(),
     termsAccepted: this.termsAccepted(),
   }));

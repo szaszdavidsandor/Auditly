@@ -11,13 +11,12 @@ import {
   formatTaxNumber,
   required,
   validateAddress,
-  validatePhone,
   validateTaxNumber,
 } from '../validators/registration.validators';
 
-type Field = 'tax' | 'name' | 'phone' | 'address';
+type Field = 'tax' | 'name' | 'address';
 
-const FIELD_ORDER: readonly Field[] = ['tax', 'name', 'phone', 'address'];
+const FIELD_ORDER: readonly Field[] = ['tax', 'name', 'address'];
 
 @Component({
   selector: 'app-entrepreneur-company-page',
@@ -45,7 +44,6 @@ export class EntrepreneurCompanyPage {
   private readonly errors = computed<Record<Field, string | null>>(() => ({
     tax: validateTaxNumber(this.company.taxNumber()),
     name: required(this.company.name(), 'Add meg a cégnevet vagy a vállalkozó nevét.'),
-    phone: validatePhone(this.company.phone()),
     address: validateAddress(this.company.address()),
   }));
 

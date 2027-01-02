@@ -11,6 +11,7 @@ export interface RegisterRequest {
   role: UserRole;
   name: string;
   email: string;
+  phone: string;
   password: string;
   termsAccepted: boolean;
 }

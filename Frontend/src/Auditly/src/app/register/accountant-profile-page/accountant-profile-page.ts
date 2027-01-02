@@ -8,11 +8,11 @@ import { Icon } from '../../shared/icon/icon';
 import { SelectField } from '../components/select-field/select-field';
 import { SAVE_UNAVAILABLE_MESSAGE, SPECIALIZATION_OPTIONS } from '../models/registration.models';
 import { RegistrationState } from '../services/registration-state.service';
-import { required, validatePhone } from '../validators/registration.validators';
+import { required } from '../validators/registration.validators';
 
-type Field = 'office' | 'registration' | 'phone' | 'specialization';
+type Field = 'office' | 'registration' | 'specialization';
 
-const FIELD_ORDER: readonly Field[] = ['office', 'registration', 'phone', 'specialization'];
+const FIELD_ORDER: readonly Field[] = ['office', 'registration', 'specialization'];
 
 @Component({
   selector: 'app-accountant-profile-page',
@@ -39,7 +39,6 @@ export class AccountantProfilePage {
   private readonly errors = computed<Record<Field, string | null>>(() => ({
     office: required(this.profile.officeName(), 'Add meg az iroda vagy a könyvelő cég nevét.'),
     registration: required(this.profile.registrationNumber(), 'Add meg a kamarai / regisztrációs számot.'),
-    phone: validatePhone(this.profile.phone()),
     specialization:
       this.specializationOptions.length && !this.profile.specialization()
         ? 'Válassz szakterületet.'

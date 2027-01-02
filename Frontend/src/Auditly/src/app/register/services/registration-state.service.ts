@@ -9,7 +9,6 @@ export class RegistrationState {
   readonly company = {
     taxNumber: signal(''),
     name: signal(''),
-    phone: signal(''),
     taxForm: signal(''),
     address: signal(''),
   };
@@ -17,7 +16,6 @@ export class RegistrationState {
   readonly accountant = {
     officeName: signal(''),
     registrationNumber: signal(''),
-    phone: signal(''),
     specialization: signal(''),
   };
 

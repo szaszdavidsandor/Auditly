@@ -36,6 +36,19 @@
           (blurred)="touch('email')"
         />
 
+        <app-input-field
+          fieldId="register-phone"
+          label="Telefonszám"
+          type="tel"
+          icon="phone"
+          placeholder="+36 30 123 4567"
+          autocomplete="tel"
+          inputMode="tel"
+          [error]="error('phone')"
+          [(value)]="phone"
+          (blurred)="touch('phone')"
+        />
+
         <app-password-field
           fieldId="register-password"
           placeholder="••••••••••••"
