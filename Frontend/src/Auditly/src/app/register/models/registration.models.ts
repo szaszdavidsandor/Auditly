@@ -15,5 +15,36 @@ export const REGISTRATION_STEP_ROUTES: Record<UserRole, string> = {
 
 export const HOME_ROUTE = '/home';
 
-export const SAVE_UNAVAILABLE_MESSAGE =
-  'A mentés még nem érhető el: a regisztráció backend végpontja nincs bekötve, ezért az adatok nem kerültek mentésre.';
+export interface CreateUserRequest {
+  fullName: string;
+  email: string;
+  password: string;
+  phone: string;
+}
+
+export interface CreateLocationRequest {
+  city: string;
+  zipCode: string;
+  address: string;
+}
+
+export interface CreateEntrepreneurRequest {
+  companyName: string;
+  taxNumber: string;
+}
+
+export interface CreateAccountantRequest {
+  companyName: string;
+  registrationNumber: string;
+}
+
+export interface RegistrationRequest {
+  user: CreateUserRequest;
+  location?: CreateLocationRequest;
+  entrepreneur?: CreateEntrepreneurRequest;
+  accountant?: CreateAccountantRequest;
+}
+
+export interface RegistrationResponse {
+  user: { id: number; fullName: string | null; email: string | null };
+}

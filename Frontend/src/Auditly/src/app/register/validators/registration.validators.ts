@@ -1,6 +1,7 @@
 const TAX_NUMBER_PATTERN = /^(\d{8})-?([1-5])-?(\d{2})$/;
 const TAX_CHECK_WEIGHTS = [9, 7, 3, 1, 9, 7, 3];
 const ZIP_CODE_PATTERN = /^\d{4}$/;
+const REGISTRATION_NUMBER_PATTERN = /^\d{1,14}$/;
 const PHONE_PATTERN = /^\+?[\d\s/-]+$/;
 
 export function required(value: string, message: string): string | null {
@@ -27,6 +28,13 @@ export function formatTaxNumber(value: string): string {
 export function validateZipCode(value: string): string | null {
   if (!value.trim()) return 'Add meg az irányítószámot.';
   return ZIP_CODE_PATTERN.test(value.trim()) ? null : 'Az irányítószám 4 számjegyből áll (pl. 7621).';
+}
+
+export function validateRegistrationNumber(value: string): string | null {
+  if (!value.trim()) return 'Add meg a kamarai / regisztrációs számot.';
+  return REGISTRATION_NUMBER_PATTERN.test(value.trim())
+    ? null
+    : 'A regisztrációs szám csak számjegyekből állhat (legfeljebb 14).';
 }
 
 export function validatePhone(value: string): string | null {

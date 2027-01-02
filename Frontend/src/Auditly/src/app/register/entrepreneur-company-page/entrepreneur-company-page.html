@@ -71,7 +71,19 @@
           (blurred)="touch('address')"
         />
 
-        <app-login-button class="mt-auto pt-4" label="Cég mentése és tovább" />
+        @if (saveError()) {
+          <p class="form__alert" role="alert">
+            <app-icon name="alert" [size]="15" [strokeWidth]="2" />
+            <span>{{ saveError() }}</span>
+          </p>
+        }
+
+        <app-login-button
+          class="mt-auto pt-4"
+          label="Cég mentése és tovább"
+          loadingLabel="Mentés…"
+          [loading]="saving()"
+        />
       </form>
 
       <p class="card__footer register-page__footer text-center">

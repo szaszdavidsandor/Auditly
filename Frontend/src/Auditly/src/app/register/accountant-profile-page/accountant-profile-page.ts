@@ -1,14 +1,15 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthBackground } from '../../shared/auth-background/auth-background';
 import { InputField } from '../../shared/input-field/input-field';
 import { LoginButton } from '../../shared/login-button/login-button';
 import { Icon } from '../../shared/icon/icon';
 import { SelectField } from '../components/select-field/select-field';
-import { SAVE_UNAVAILABLE_MESSAGE, SPECIALIZATION_OPTIONS } from '../models/registration.models';
+import { HOME_ROUTE, SPECIALIZATION_OPTIONS } from '../models/registration.models';
+import { RegistrationApi, RegistrationError } from '../services/registration-api.service';
 import { RegistrationState } from '../services/registration-state.service';
-import { required } from '../validators/registration.validators';
+import { required, validateRegistrationNumber } from '../validators/registration.validators';
 
 type Field = 'office' | 'registration' | 'specialization';
 
@@ -28,17 +29,21 @@ const FIELD_ORDER: readonly Field[] = ['office', 'registration', 'specialization
 })
 export class AccountantProfilePage {
   private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router);
+  private readonly api = inject(RegistrationApi);
+  private readonly registration = inject(RegistrationState);
 
-  protected readonly profile = inject(RegistrationState).accountant;
+  protected readonly profile = this.registration.accountant;
   protected readonly specializationOptions = SPECIALIZATION_OPTIONS;
-  protected readonly notice = signal<string | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal<string | null>(null);
 
   private readonly submitted = signal(false);
   private readonly touched = signal(new Set<Field>());
 
   private readonly errors = computed<Record<Field, string | null>>(() => ({
     office: required(this.profile.officeName(), 'Add meg az iroda vagy a könyvelő cég nevét.'),
-    registration: required(this.profile.registrationNumber(), 'Add meg a kamarai / regisztrációs számot.'),
+    registration: validateRegistrationNumber(this.profile.registrationNumber()),
     specialization:
       this.specializationOptions.length && !this.profile.specialization()
         ? 'Válassz szakterületet.'
@@ -53,10 +58,11 @@ export class AccountantProfilePage {
     this.touched.update((fields) => new Set(fields).add(field));
   }
 
-  protected onSubmit(event: Event): void {
+  protected async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
+    if (this.saving()) return;
     this.submitted.set(true);
-    this.notice.set(null);
+    this.saveError.set(null);
 
     const invalid = FIELD_ORDER.find((field) => this.errors()[field]);
     if (invalid) {
@@ -64,6 +70,31 @@ export class AccountantProfilePage {
       return;
     }
 
-    this.notice.set(SAVE_UNAVAILABLE_MESSAGE);
+    const account = this.registration.account();
+    if (account?.role !== 'accountant') {
+      this.router.navigateByUrl('/register');
+      return;
+    }
+
+    this.saving.set(true);
+    try {
+      await this.api.register({
+        user: {
+          fullName: account.name,
+          email: account.email,
+          password: account.password,
+          phone: account.phone,
+        },
+        accountant: {
+          companyName: this.profile.officeName().trim(),
+          registrationNumber: this.profile.registrationNumber().trim(),
+        },
+      });
+      this.router.navigateByUrl(HOME_ROUTE);
+    } catch (error) {
+      this.saveError.set(error instanceof RegistrationError ? error.message : 'Váratlan hiba történt.');
+    } finally {
+      this.saving.set(false);
+    }
   }
 }
